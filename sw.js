@@ -1,23 +1,24 @@
 /* 解剖批注 · Service Worker
    页面、样式、脚本与数据：网络优先（改版立刻生效，断网回退缓存）
    图片、three.js 与 3D 模型：缓存优先（首次用过之后离线可看） */
-var VERSION = 'anat-notes-v22';
+var VERSION = 'anat-notes-v23';
 var CACHE = VERSION;
 var CORE = [
   './',
   './index.html',
   './manifest.webmanifest',
   './favicon.svg',
-  './assets/css/app.css?v=22',
-  './assets/js/app.js?v=22',
-  './assets/js/course.js?v=22',
-  './assets/js/data/core.js?v=22',
-  './assets/js/data/terms.js?v=22',
-  './assets/js/data/qa.js?v=22',
-  './assets/js/data/mcq.js?v=22',
-  './assets/js/data/fill.js?v=22',
-  './assets/js/data/images.js?v=22',
-  './assets/js/viewer3d.js?v=22'
+  './assets/css/app.css?v=23',
+  './assets/js/app.js?v=23',
+  './assets/js/slides-meta.js?v=23',
+  './assets/js/course.js?v=23',
+  './assets/js/data/core.js?v=23',
+  './assets/js/data/terms.js?v=23',
+  './assets/js/data/qa.js?v=23',
+  './assets/js/data/mcq.js?v=23',
+  './assets/js/data/fill.js?v=23',
+  './assets/js/data/images.js?v=23',
+  './assets/js/viewer3d.js?v=23'
 ];
 
 function abs(u) { return new URL(u, self.registration.scope).href; }
@@ -39,7 +40,7 @@ self.addEventListener('activate', function (e) {
 });
 
 function isBigAsset(url) {
-  return /\/assets\/img\//.test(url) || /\/assets\/vendor\//.test(url) || /\/assets\/js\/data\/m3d[^/]*\.js(?:$|\?)/.test(url);
+  return /\/assets\/img\//.test(url) || /\/assets\/vendor\//.test(url) || /\/assets\/slides\//.test(url) || /\/assets\/js\/data\/m3d[^/]*\.js(?:$|\?)/.test(url);
 }
 
 async function networkFirst(req) {
