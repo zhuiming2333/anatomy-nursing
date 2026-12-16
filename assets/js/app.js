@@ -380,7 +380,7 @@
   /* ---------------- 3D lazily loaded viewer ---------------- */
   var AT = { tab: 'images', sceneId: '' };
   var m3State = { viewer: null, host: null, scene: null, selected: -1, isolated: false };
-  var m3Ready = false, m3Loading = false;
+  var m3Ready = false, m3Loading = false, m3LoadToken = 0;
   function loadScript(src) {
     return new Promise(function (resolve, reject) {
       var s = document.createElement('script');
@@ -394,19 +394,23 @@
     if (m3State.viewer) { try { m3State.viewer.destroy(); } catch (e) { /* ignore */ } }
     m3State.viewer = null; m3State.host = null; m3State.scene = null; m3State.selected = -1; m3State.isolated = false;
   }
+  function m3HintError(prefix, err) {
+    var h = $('#m3hint'); if (!h) return;
+    h.style.display = '';
+    h.innerHTML = esc(prefix + '：' + (err && err.message ? err.message : '未知错误')) + '<br><button class="btn btn-ghost btn-sm" data-action="m3-retry" style="margin-top:8px;pointer-events:auto">重试</button>';
+  }
   function ensureM3(force) {
     if (window.M3D && window.ANAT && window.ANAT.m3d && window.THREE) { m3Ready = true; initM3(); return; }
     if (m3Loading && !force) return;
     m3Loading = true;
-    var hint = $('#m3hint'); if (hint) hint.textContent = '正在准备 3D 模型…';
-    loadScript('assets/vendor/three.min.js?v=21')
-      .then(function () { return loadScript('assets/js/viewer3d.js?v=21'); })
-      .then(function () { return loadScript('assets/js/data/m3d.js?v=21'); })
+    var hint = $('#m3hint'); if (hint) { hint.style.display = ''; hint.textContent = '正在准备 3D 模型…'; }
+    loadScript('assets/vendor/three.min.js?v=22')
+      .then(function () { return loadScript('assets/js/viewer3d.js?v=22'); })
+      .then(function () { return loadScript('assets/js/data/m3d.js?v=22'); })
       .then(function () { m3Ready = true; m3Loading = false; initM3(); })
       .catch(function (err) {
         m3Loading = false;
-        var h = $('#m3hint');
-        if (h) h.innerHTML = '3D 模型加载失败：' + esc(err && err.message ? err.message : '网络错误') + '<br><button class="btn btn-ghost btn-sm" data-action="m3-retry" style="margin-top:8px;pointer-events:auto">重试</button>';
+        m3HintError('3D 模型加载失败', err);
       });
   }
   function initM3() {
@@ -414,7 +418,7 @@
     var host = $('#m3stage'); if (!host || !window.M3D) return;
     if (m3State.viewer && m3State.host !== host) teardown3d();
     var scenes = window.M3D.scenes();
-    if (!scenes.length) { var h = $('#m3hint'); if (h) h.textContent = '没有可用的 3D 模型。'; return; }
+    if (!scenes.length) { var h = $('#m3hint'); if (h) { h.style.display = ''; h.textContent = '没有可用的 3D 模型。'; } return; }
     var sid = AT.sceneId;
     var ok = scenes.some(function (s) { return s.id === sid; });
     if (!ok) sid = scenes[0].id;
@@ -423,28 +427,55 @@
     if (m3State.viewer && AT.sceneId === sid && m3State.host === host) return;
     loadM3Scene(sid);
   }
+  function m3SceneReady(sc) {
+    var geoms = (window.ANAT && window.ANAT.m3d && window.ANAT.m3d.geoms) || {};
+    return (sc.parts || []).every(function (p) { return !!geoms[p.g]; });
+  }
   function loadM3Scene(id) {
     if (currentRoute.name !== 'atlas' || AT.tab !== '3d') return;
     var host = $('#m3stage'); if (!host || !window.M3D) return;
     var sc = window.M3D.scene(id); if (!sc) return;
+    var token = ++m3LoadToken;
     AT.sceneId = id;
     teardown3d();
-    var hint = $('#m3hint'); if (hint) hint.textContent = '正在加载模型…';
+    var hint = $('#m3hint');
+    if (hint) {
+      hint.style.display = '';
+      hint.innerHTML = '正在加载「' + esc(sc.name) + '」模型…<br><span class="muted">首次打开需下载本场景模型</span>';
+    }
     var chips = $('#m3chips');
     if (chips) $$('.chip', chips).forEach(function (c) { c.classList.toggle('on', c.dataset.id === id); });
-    try {
-      var viewer = window.M3D.create(host, {});
-      m3State.viewer = viewer; m3State.host = host; m3State.scene = sc; m3State.selected = -1; m3State.isolated = false;
-      var h = $('#m3hint'); if (h && h.parentNode) h.parentNode.removeChild(h);
-      viewer.load(sc, function (i) { m3State.selected = i; syncM3UI(); });
-      renderM3Parts(sc);
-      var tools = $('#m3tools');
-      if (tools) tools.innerHTML = '<button class="btn btn-ghost btn-sm" data-action="m3-reset">' + icon('refresh', 15) + '重置视角</button><button class="btn btn-ghost btn-sm" data-action="m3-isolate">' + icon('eye', 15) + '单独显示</button><span class="toolbar-note">拖拽旋转 · 滚轮缩放 · 点选结构</span>';
-      syncM3UI();
-    } catch (err) {
-      var h2 = $('#m3hint');
-      if (h2) h2.textContent = '3D 模型初始化失败：' + (err && err.message ? err.message : '未知错误');
+    var partsEl = $('#m3parts'); if (partsEl) partsEl.innerHTML = '';
+    var toolsEl = $('#m3tools'); if (toolsEl) toolsEl.innerHTML = '';
+    var infoEl = $('#m3info'); if (infoEl) infoEl.textContent = '';
+    function mount() {
+      if (token !== m3LoadToken || currentRoute.name !== 'atlas' || AT.tab !== '3d') return;
+      var host2 = $('#m3stage'); if (!host2 || !window.M3D) return;
+      try {
+        var viewer = window.M3D.create(host2, {});
+        m3State.viewer = viewer; m3State.host = host2; m3State.scene = sc; m3State.selected = -1; m3State.isolated = false;
+        viewer.load(sc, function (i) { m3State.selected = i; syncM3UI(); });
+        var h = $('#m3hint'); if (h) { h.style.display = 'none'; h.textContent = ''; }
+        renderM3Parts(sc);
+        var tools = $('#m3tools');
+        if (tools) tools.innerHTML = '<button class="btn btn-ghost btn-sm" data-action="m3-reset">' + icon('refresh', 15) + '重置视角</button><button class="btn btn-ghost btn-sm" data-action="m3-isolate">' + icon('eye', 15) + '单独显示</button><span class="toolbar-note">拖拽旋转 · 滚轮缩放 · 点选结构</span>';
+        syncM3UI();
+      } catch (err) {
+        teardown3d();
+        m3HintError('3D 模型初始化失败', err);
+      }
     }
+    if (m3SceneReady(sc)) { mount(); return; }
+    loadScript('assets/js/data/m3d-' + id + '.js?v=22')
+      .then(function () {
+        if (token !== m3LoadToken) return;
+        if (!m3SceneReady(sc)) throw new Error('模型数据不完整');
+        mount();
+      })
+      .catch(function (err) {
+        if (token !== m3LoadToken) return;
+        m3HintError('3D 模型加载失败', err);
+      });
   }
   function renderM3Parts(sc) {
     var parts = $('#m3parts'); if (!parts) return;

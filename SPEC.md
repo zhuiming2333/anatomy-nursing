@@ -6,12 +6,12 @@
 
 | 文件 | 说明 |
 |---|---|
-| `index.html` | 页面骨架、资源版本号 `?v=21`、Service Worker 注册 |
+| `index.html` | 页面骨架、资源版本号 `?v=22`、Service Worker 注册 |
 | `assets/css/app.css` | 全部样式：变量、布局、组件、响应式、深色、动效降级 |
 | `assets/js/app.js` | 单页应用全部逻辑：状态、路由、页面渲染、音频、朗读、3D 桥接 |
 | `assets/js/course.js` | `window.COURSE`：14 章彩色批注 |
 | `assets/js/data/{core,terms,qa,mcq,fill,images}.js` | 旧版 `window.ANAT` 数据 |
-| `assets/js/viewer3d.js` + `assets/js/data/m3d.js` + `assets/vendor/three.min.js` | 3D 查看器与压缩模型，按需加载 |
+| `assets/js/viewer3d.js` + `assets/js/data/m3d.js` + `assets/js/data/m3d-<id>.js` + `assets/vendor/three.min.js` | 3D 查看器、场景索引与 11 个按需加载的场景数据 |
 | `sw.js` | 离线缓存 |
 | `manifest.webmanifest` / `favicon.svg` | PWA 清单与图标 |
 | `README.md` | 面向使用者的说明与来源署名 |
@@ -99,14 +99,14 @@ window.ANAT = {
 - 响应式断点：`>980px` 左侧固定侧栏 236px；`≤980px` 隐藏侧栏、显示底部 62px 标签栏、`view` 底部留 96px；`≤640px` 再收紧网格、隐藏今日 pill；`prefers-reduced-motion` 与 `html[data-motion="off"]` 双保险关闭动效。
 - 动效只做淡入、位移、缩放与揭示；不要引入依赖或动画库。音效集中在 `sfx(kind)` / `beep()`（Web Audio 合成，`S.sound` 控制）；朗读用 `speechSynthesis`（`S.speech`、`S.ttsRate`），离开页面要 `stopSpeak()`。
 - 可访问性：按钮/链接有 aria-label 或可见文字；焦点环用 `--blue`；`prefers-reduced-motion` 必须保留；弹层打开加 `body.modal-open`，Esc 关闭。
-- 3D 生命周期：`ensureM3()` 串行加载 three → viewer3d → m3d；`initM3()` / `teardown3d()` 在切出图谱或切 tab 时销毁；不要重复创建 canvas。
+- 3D 生命周期：`ensureM3()` 串行加载 three → viewer3d → `m3d.js`（场景索引）；`initM3()` 渲染场景标签并调用 `loadM3Scene(id)`；`loadM3Scene(id)` 检查 `window.ANAT.m3d.geoms` 是否包含该场景全部 `parts[].g`，缺则用 `loadScript()` 加载 `assets/js/data/m3d-<id>.js?v=22` 后挂载，用 `m3LoadToken` 丢弃已切换场景 / 离开页面的过期回调。`teardown3d()` 在切出图谱、切 tab 或切换场景时销毁旧查看器；不要重复创建 canvas。`#m3hint` 保留在 `#m3stage` 内，加载中显示场景名，失败时显示错误与 `data-action="m3-retry"` 重试按钮，挂载成功后 `display:none`；切场景开始时清空 `#m3parts` / `#m3tools` / `#m3info`。
 
 ## 6. Service Worker 与发布
 
-- 当前缓存：`anat-notes-v21`（`sw.js` 顶部 `VERSION`）。`CORE` 预缓存：页面、样式、app.js、course.js、六份数据 js、viewer3d.js；**不预缓存**三张大文件（three.min.js、m3d.js、图片）。
-- 策略：同源 GET；图片 `/assets/img/`、`/assets/vendor/`、`m3d.js` 走缓存优先（命中即返回、未命中联网并写入）；其余页面 / 脚本 / 样式 / 数据走网络优先（断网回退缓存，导航请求回退 `index.html`）；跨域请求不拦截。
-- 版本升级：发布新代码前同时递增 ① `index.html` 和 `app.js` 里动态加载的 `?v=21`；② `sw.js` 的 `VERSION` 与 `CORE` 里的 `?v=21`。旧 `anat-*` 缓存在 activate 时清理。
-- 离线边界：首次访问后页面与题库可用；3D/图片需要各自首次联网加载后才离线可用。file:// 下不注册 SW，核心功能仍可用。
+- 当前缓存：`anat-notes-v22`（`sw.js` 顶部 `VERSION`）。`CORE` 预缓存 14 项：页面、样式、app.js、course.js、六份数据 js、viewer3d.js；**不预缓存**大文件（three.min.js、m3d.js 索引与各 `m3d-<id>.js` 场景、图片）。
+- 策略：同源 GET；图片 `/assets/img/`、`/assets/vendor/`、`m3d*.js`（索引与各场景文件，匹配 `/\/assets\/js\/data\/m3d[^/]*\.js(?:$|\?)/`）走缓存优先（命中即返回、未命中联网并写入）；其余页面 / 脚本 / 样式 / 数据走网络优先（断网回退缓存，导航请求回退 `index.html`）；跨域请求不拦截。
+- 版本升级：发布新代码前同时递增 ① `index.html` 和 `app.js` 里的 `?v=22`（含 three / viewer3d / m3d / 场景文件）；② `sw.js` 的 `VERSION` 与 `CORE` 里的 `?v=22`。旧 `anat-*` 缓存在 activate 时清理。
+- 离线边界：首次访问后页面与题库可用；3D 索引随页面在首次进入 3D 时缓存，默认场景（泌尿系统）首次进入 3D 后即可离线；其余场景与图片各自首次联网加载后才离线可用（未加载过的场景离线会显示失败与重试按钮）。file:// 下不注册 SW，核心功能仍可用。
 - 发布：GitHub 仓库 `zhuiming2333/anatomy-nursing`，`main` 分支根目录直接作为 GitHub Pages 站点；`.nojekyll` 保留。无需构建命令。
 
 ## 7. 验证清单（改动后至少跑一遍）
@@ -115,7 +115,7 @@ window.ANAT = {
 - 遮彩字、揭示、收藏、已背、已掌握、今日目标、连续天数、导出、清空进度在 localStorage 中表现正确。
 - 桌面（≥1280）、平板（约 768）、手机（390×844）无横向滚动；移动端底栏不遮挡内容。
 - 深色主题下无白底黑字块、对比度可读；`prefers-reduced-motion` / 设置关闭动效后无关键动画。
-- 无 console error；Service Worker 安装成功、断网后刷新能打开首页；3D 只在进入 3D 标签后才加载 `m3d.js`。
+- 无 console error；Service Worker 安装成功、断网后刷新能打开首页；3D 只在进入 3D 标签后才加载 three / viewer3d / `m3d.js` 索引；首次进入只额外加载默认场景 `m3d-urinary.js`，切换场景只加载对应 `m3d-<id>.js`；场景加载失败后重试可恢复。
 - 数据一致性：首页统计 `STATS`（14 / 665 / 739 / 177）、重点 `POINTS` 916、题库 380、图谱 24 与数据文件一致。
 
 ## 8. 已知限制 / 后续可做

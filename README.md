@@ -18,7 +18,7 @@
 - **红笔自动出题**：程序把彩标片段挖成空，再从同章重点里挑三个干扰项组成四选一；答错立即给出来源页与正确答案。
 - **动画与音效**：翻页 / 卡片揭示 / 对错 / 完成都有 Web Audio 合成的轻音效（不加载任何音频文件）；主题切换、进度环、彩带、滚动渐显；可在设置中关闭动效或音效。
 - **界面重做**：浅色纸墨 + 红笔套色、深色夜读两套主题；桌面侧栏、手机底部标签栏；3D 模型、图谱、题库、设置全部统一到新界面。
-- **离线**：Service Worker 预缓存页面与数据；图片、three.js 与 3D 模型首次用过后缓存，断网也能继续背。
+- **离线**：Service Worker 预缓存页面与数据；图片、three.js 与 3D 场景按场景首次用过后缓存，断网也能继续背。
 
 ## 二、七个页面怎么用
 
@@ -29,7 +29,7 @@
 | **重点** | `#/focus` | 916 条重点速览：按章节 / 红笔 / 绿笔筛选，搜索，遮住彩字，点 mark 揭示，收藏与「已背」标记；支持筛选状态写进链接。 |
 | **自测** | `#/quiz` | 选范围（章节、红 / 绿 / 全部彩标、10 / 20 题）后开始四选一；交卷给出得分、错题回顾（含答案和来源页）；当前题库 1028 道。 |
 | **题库** | `#/bank` | 接入旧版四类题库：选择 120、填空 79、问答 92、名词解释 89；可判对错、揭示、按旧章节筛选与加载更多。 |
-| **图谱** | `#/atlas` | 24 张解剖图（点击放大）与 11 个 3D 场景（点结构看名称、单独显示、重置、旋转）；3D 首次进入才加载。 |
+| **图谱** | `#/atlas` | 24 张解剖图（点击放大）与 11 个 3D 场景（点结构看名称、单独显示、重置、旋转）；3D 按场景加载，首次进入只下载索引与默认的泌尿系统模型，其余场景点开时才下载。 |
 | **设置** | `#/settings` | 浅色 / 深色、界面动效、音效、朗读与语速、每日目标、学习进度统计、导出 JSON 备份、清空进度；关于与署名。 |
 
 > 手机上底部固定 5 个标签（今日 / 学习 / 重点 / 自测 / 更多），「更多」里有题库、图谱、设置。  
@@ -48,7 +48,7 @@
 ## 四、离线与安装
 
 - 线上地址是 GitHub Pages，第一次打开后 Service Worker 会缓存页面、样式、脚本与数据；之后断网仍可进入页面、看批注、用旧题库。
-- 3D 模型约 6MB，**首次切到「3D」标签时才下载**；图片和 3D 用过一次之后离线可看。想省流量可先不点 3D。
+- 3D **按场景加载**：切到「3D」标签时才请求 three.js、查看器与索引（约 7KB），并加载默认的「泌尿系统」场景（约 120KB，gzip 约 76KB）；之后切到哪个场景，就只下载那一个场景的数据（最大的是胸廓，约 2MB，gzip 约 1.3MB）。每个场景首次打开后会写入缓存，之后断网也能看；没点开过的场景离线时无法加载。想省流量可先不点 3D 或不切大场景。
 - 手机浏览器菜单选「添加到主屏幕」可全屏使用（manifest 已配置）。
 - 直接双击 `index.html`（file://）可读批注、背重点、用题库等核心功能；离线缓存与安装需要 http(s)，本地可用 `python -m http.server 8765` 预览。
 
@@ -79,7 +79,7 @@
 ### 图谱与 3D
 
 - 24 张图谱（18 张 JPG + 6 张 SVG 通路图）沿用上一版：配图来自网络公开图片，仅用于个人学习，请勿转载或商用；6 张通路图（循环、脑脊液、房水、门静脉、食管、子宫）为上一版手绘。
-- **3D 模型**：底层数据来自日本 **BodyParts3D**（© The Database Center for Life Science, licensed under CC Attribution-Share Alike 2.1 Japan，署名—相同方式共享）；模型抽取 / 减面来自开源项目 [jixiangying/anatomy](https://github.com/jixiangying/anatomy)。本站沿用上一版内置的压缩数据，不联网加载。二次分发请保留同样的署名与许可。
+- **3D 模型**：底层数据来自日本 **BodyParts3D**（© The Database Center for Life Science, licensed under CC Attribution-Share Alike 2.1 Japan，署名—相同方式共享）；模型抽取 / 减面来自开源项目 [jixiangying/anatomy](https://github.com/jixiangying/anatomy)。本站把上一版内置的压缩数据拆成「索引 + 11 个场景」：索引 `m3d.js` 与各场景 `m3d-<id>.js` 随站点同源加载、不请求第三方，进入场景时按需读取。二次分发请保留同样的署名与许可。
 - 声音全部由 Web Audio 实时合成，没有音频素材。
 
 ## 六、目录结构
@@ -93,7 +93,8 @@ assets/css/app.css            全部样式（浅色 / 深色 / 手机 / 减弱�
 assets/js/app.js              路由、学习、遮字、自测、题库、图谱、设置、音效
 assets/js/course.js           14 章彩色批注数据（window.COURSE）
 assets/js/viewer3d.js         3D 查看器（沿用）
-assets/js/data/m3d.js         3D 模型压缩数据（6.2MB，按需加载）
+assets/js/data/m3d.js         3D 场景 / 结构索引（约 7KB）
+assets/js/data/m3d-<id>.js    11 个 3D 场景的几何数据，进入场景时按需下载（最大约 2MB）
 assets/js/data/core.js        旧版章节目录（题库筛选用）与 tips
 assets/js/data/terms.js       名词解释 89
 assets/js/data/qa.js          问答 92
@@ -115,7 +116,7 @@ python -m http.server 8765
 
 发布：仓库 `zhuiming2333/anatomy-nursing` 的 `main` 根目录即站点，GitHub Pages 直接从这个目录发布；更新后推送 `main` 即可，无需构建。
 
-**改版注意**：如果修改了 CSS / JS / 数据文件，请同步把 `sw.js` 的 `VERSION` 缓存名和 `CORE` / `index.html` 里的 `?v=21` 查询号递增，避免旧缓存不刷新。具体约定见 [SPEC.md](SPEC.md)。
+**改版注意**：如果修改了 CSS / JS / 数据文件，请同步把 `sw.js` 的 `VERSION` 缓存名和 `CORE` / `index.html` / `app.js`（含 three、viewer3d、m3d 索引与场景文件的动态加载）里的 `?v=22` 查询号递增，避免旧缓存不刷新。具体约定见 [SPEC.md](SPEC.md)。
 
 ## 八、技术说明
 
@@ -123,7 +124,7 @@ python -m http.server 8765
 - 路由：hash 路由（`#/home`、`#/learn/<id>`、`#/focus?ch=&lv=&q=&bm=1&mask=1`、`#/quiz`、`#/bank`、`#/atlas`、`#/settings`），可直接分享带筛选条件的链接。
 - 音效：Web Audio 合成（click / flip / reveal / correct / wrong / complete 等）；朗读：浏览器 `speechSynthesis`（zh-CN，可调语速，不支持时给提示）。
 - 动效：CSS 过渡 + IntersectionObserver 渐显 + 遮罩揭示；尊重 `prefers-reduced-motion`，设置里也能单独关闭。
-- 3D：进入图谱的「3D」标签后按需加载 three.js → viewer3d.js → m3d.js，切场景时销毁重建，不阻塞首屏。
+- 3D：进入图谱的「3D」标签后按需加载 three.js → viewer3d.js → m3d.js（索引），再加载当前场景 `m3d-<id>.js`；切场景时销毁重建，只下载对应场景，不阻塞首屏；加载失败会在画布位置给出重试按钮。
 - 数据：`course.js` 为 2026-12 由 14 份课上 PPT/PDF 抽取生成；重建脚本与原始课件在仓库外，站点只保留整理后的文字与颜色等级。
 
 ---
