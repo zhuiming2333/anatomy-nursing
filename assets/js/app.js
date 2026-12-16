@@ -1,1919 +1,1358 @@
-﻿/* ============================================================
-   系统解剖学 · 学习站
-   纯静态 / 无依赖 / file:// 可直开
-   模块：路由 · 间隔重复(SRS) · 背诵 · 做题 · 图解 · 速查 · 设置
-   ============================================================ */
+/* 解剖批注 · 系统解剖学 — app.js
+   以课件彩标为核心的 SPA：今日 / 学习 / 重点 / 自测 / 题库 / 图谱 / 设置
+   无依赖，所有数据来自 window.COURSE 与 window.ANAT。 */
 (function () {
   'use strict';
 
-  /* ================= 数据 ================= */
-  var D = window.ANAT || {};
-  var CH = D.chapters || [];
-  var CHMAP = {};
-  CH.forEach(function (c) { CHMAP[c.id] = c; });
+  var rootEl = document.documentElement;
+  rootEl.classList.add('js');
+  var C = window.COURSE || { meta: {}, chapters: [] };
+  var A = window.ANAT || {};
+  var CH = C.chapters || [];
+  var IMAGES = A.images || [];
+  var META = C.meta || {};
 
-  function clean(arr, test) { return (arr || []).filter(function (x) { return x && test(x); }); }
-  var TERMS = clean(D.terms, function (x) { return x.term && x.def; });
-  var QA = clean(D.qa, function (x) { return x.q && x.a; });
-  var MCQ = clean(D.mcq, function (x) { return x.q && x.opts && x.opts.length >= 2; });
-  var FILL = clean(D.fill, function (x) { return x.text && x.text.indexOf('{') >= 0; });
-  var VOCAB = clean(D.vocab, function (x) { return x.en && x.zh; });
-  var IMAGES = clean(D.images, function (x) { return x.file; });
-  var TIPS = clean(D.tips, function (x) { return x.title && x.text; });
-  var META = D.meta || {};
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
-  /* ================= 小工具 ================= */
-  function $(s, r) { return (r || document).querySelector(s); }
-  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
-  function E(s) {
+  /* ---------------- icons ---------------- */
+  var ICONS = {
+    home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h5v-6h4v6h5V9.5"/>',
+    learn: '<path d="M2 4h7a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H2z"/><path d="M22 4h-7a3 3 0 0 0-3 3v14a2 2 0 0 1 2-2h8z"/>',
+    focus: '<path d="m9 11-6 6v3h4l6-6"/><path d="m14 6 4 4"/><path d="M11 8l6-5 4 4-5 6z"/>',
+    quiz: '<circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
+    bank: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
+    atlas: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-5-5L5 20"/>',
+    settings: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h9M17 18h3"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="18" r="2"/>',
+    more: '<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>',
+    sound: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/>',
+    mute: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="m17 9 5 6M22 9l-5 6"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>',
+    flame: '<path d="M12 22c4 0 7-3 7-7 0-3-2-5.5-4-8-1 2-2 3-3 3.5C12 8 11 5 9 2c-.5 4-4 7-4 12 0 4.5 3 8 7 8z"/>',
+    arrowR: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    arrowL: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+    x: '<path d="M6 6l12 12M18 6 6 18"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    bookmark: '<path d="M6 3h12v18l-6-4-6 4z"/>',
+    check: '<path d="m5 12 5 5 9-10"/>',
+    refresh: '<path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/>',
+    play: '<path d="M7 4v16l13-8z"/>',
+    stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+    star: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/>',
+    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/>',
+    download: '<path d="M12 3v12M7 11l5 5 5-5M4 20h16"/>',
+    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>',
+    book: '<path d="M4 5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2z"/><path d="M4 21a2 2 0 0 1 2-2h14"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+    layers: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>'
+  };
+  function icon(name, size) {
+    size = size || 18;
+    return '<svg class="ico" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || '') + '</svg>';
+  }
+  function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
-  function pad(n) { return n < 10 ? '0' + n : '' + n; }
-  function shuffle(a) {
-    a = a.slice();
-    for (var i = a.length - 1; i > 0; i--) {
-      var j = Math.floor(Math.random() * (i + 1));
-      var t = a[i]; a[i] = a[j]; a[j] = t;
-    }
-    return a;
-  }
-  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
-  function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
-  function chName(id) { return (CHMAP[id] && CHMAP[id].name) || '其他'; }
-  function chColor(id) { return (CHMAP[id] && CHMAP[id].color) || '#8d8277'; }
-  function chGlyph(id) { return (CHMAP[id] && CHMAP[id].glyph) || '·'; }
-  function norm(s) {
-    return String(s == null ? '' : s)
-      .replace(/\s+/g, '')
-      .replace(/[，。、；：？！""''（）()《》,.;:?!"'\[\]【】—\-~～]/g, '')
-      .toLowerCase();
-  }
-  function dayKey(d) {
-    d = d || new Date();
-    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-  }
-  function fmtDate(d) {
-    var w = '日一二三四五六'[d.getDay()];
-    return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 · 周' + w;
-  }
 
-  /* ================= 本地存储 ================= */
-  var LSKEY = 'anat.v1';
-  var S = loadStore();
-  function loadStore() {
-    var base = { srs: {}, days: {}, wrong: {}, notes: {}, fb: [], prefs: { theme: 'light', goal: 30 } };
-    try {
-      var raw = localStorage.getItem(LSKEY);
-      if (!raw) return base;
-      var o = JSON.parse(raw);
-      base.srs = o.srs || {};
-      base.days = o.days || {};
-      base.wrong = o.wrong || {};
-      base.notes = o.notes || {};
-      base.fb = o.fb || [];
-      base.prefs = Object.assign({ theme: 'light', goal: 30 }, o.prefs || {});
-      return base;
-    } catch (e) { return base; }
-  }
-  var saveT = null;
-  function save() {
-    clearTimeout(saveT);
-    saveT = setTimeout(function () {
-      try { localStorage.setItem(LSKEY, JSON.stringify(S)); } catch (e) {}
-    }, 100);
-  }
-
-  /* ================= 间隔重复 ================= */
-  var DAY = 86400000;
-  var IVL = [0, 1, 2, 4, 8, 16, 30, 60];
-  function keyOf(kind, id) { return kind + ':' + id; }
-  function card(kind, id) { return S.srs[keyOf(kind, id)] || null; }
-  function isDue(kind, id) {
-    var c = card(kind, id);
-    return !c || c.d <= Date.now();
-  }
-  function boxOf(kind, id) {
-    var c = card(kind, id);
-    return c ? c.b : -1;
-  }
-  function rate(kind, id, g) {
-    var k = keyOf(kind, id);
-    var c = S.srs[k] || { b: 0, d: 0, n: 0, ok: 0 };
-    c.n++;
-    if (g === 3) { c.b = Math.min(7, c.b + 1); c.ok++; c.d = Date.now() + IVL[c.b] * DAY; }
-    else if (g === 2) { c.b = Math.max(1, c.b); c.d = Date.now() + Math.max(0.5, IVL[c.b] * 0.5) * DAY; }
-    else { c.b = 0; c.d = Date.now() + 15 * 60000; }
-    S.srs[k] = c;
-    bump('r');
-    save();
-  }
-  function statsToday() {
-    var k = dayKey();
-    if (!S.days[k]) S.days[k] = { r: 0, q: 0, c: 0 };
-    return S.days[k];
-  }
-  function bump(field, n) {
-    var s = statsToday();
-    s[field] = (s[field] || 0) + (n == null ? 1 : n);
-    save();
-  }
-  function streak() {
-    var n = 0, d = new Date();
-    for (var i = 0; i < 400; i++) {
-      var s = S.days[dayKey(d)];
-      if (s && (s.r || s.q)) n++;
-      else if (i > 0) break;
-      d = new Date(d.getTime() - DAY);
-    }
-    return n;
-  }
-
-  /* ================= 新手指引 ================= */
-  var TOUR = [
-    {
-      t: '先看「讲解」',
-      d: '每章都有一篇写给「上课没听懂」的人看的讲解：模型能直接拖着转，图和模型在同一个卡片里，读到哪看到哪。',
-      go: 'learn', btn: '去讲解'
-    },
-    {
-      t: '模型怎么用',
-      d: '手指按住拖 = 转，双指捏 = 缩放，点任意一块 = 它叫什么、和哪些名词有关。心脏的外壁默认收起来了，想看就点「心室壁」。',
-      go: 'learn', btn: '明白了'
-    },
-    {
-      t: '再背「背诵」',
-      d: '卡片里自带可拖动的模型和对照图，看完就点「会了 / 模糊 / 忘了」，系统按记忆曲线安排下次复习。笔记写在卡片下面，随时补。',
-      go: 'recite', btn: '去背诵'
-    },
-    {
-      t: '最后做「练习」',
-      d: '选择题、填空、默写自动判分，错的进错题本。每天只要完成底部的目标条，期末前一定过一遍。',
-      go: 'quiz', btn: '去练习'
-    }
-  ];
-  function maybeTour() {
-    if (S.prefs.tour) return;
-    if (cur.path === 'feedback') return;
-    var i = 0;
-    function step() {
-      if (i >= TOUR.length) { S.prefs.tour = 1; save(); return; }
-      var s = TOUR[i];
-      var el = document.createElement('div');
-      el.className = 'tour-hint';
-      el.innerHTML = '<p><b>' + E(s.t) + '</b>　' + E(s.d) + '</p>'
-        + '<div class="tour-acts">'
-        + '<button class="btn btn-primary" data-tnext>' + E(s.btn) + '</button>'
-        + '<button class="btn btn-ghost" data-tskip>知道了</button></div>';
-      document.body.appendChild(el);
-      $('[data-tnext]', el).onclick = function () {
-        el.remove(); i++;
-        if (s.go) go(s.go, {});
-        step();
-      };
-      $('[data-tskip]', el).onclick = function () {
-        el.remove(); S.prefs.tour = 1; save();
-      };
-    }
-    step();
-  }
-
-  var toastT = null;
-  function toast(msg) {
-    var old = $('#toast'); if (old) old.remove();
-    var el = document.createElement('div');
-    el.className = 'toast'; el.id = 'toast'; el.textContent = msg;
-    document.body.appendChild(el);
-    clearTimeout(toastT);
-    toastT = setTimeout(function () { if (el.parentNode) el.remove(); }, 1900);
-  }
-
-  /* ================= 主题 ================= */
-  function applyTheme(t) {
-    document.documentElement.setAttribute('data-theme', t);
-    var m = document.querySelector('meta[name="theme-color"]');
-    if (m) m.setAttribute('content', t === 'dark' ? '#14161a' : '#f2ede4');
-    var b = $('#btn-theme');
-    if (b) {
-      b.innerHTML = t === 'dark'
-        ? '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/></svg>'
-        : '<svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>';
-    }
-    save();
-  }
-
-  /* ================= 图标 ================= */
-  var ICON = {
-    home: '<svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>',
-    recite: '<svg viewBox="0 0 24 24"><path d="M6 3h12a1 1 0 0 1 1 1v16l-7-4-7 4V4a1 1 0 0 1 1-1z"/></svg>',
-    quiz: '<svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 10.5l2 2 4-4M8 15.5h5"/></svg>',
-    atlas: '<svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l4.5-4.5 3.5 3.5 3-3L20 17"/></svg>',
-    ref: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>',
-    book: '<svg viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg>',
-    pen: '<svg viewBox="0 0 24 24"><path d="M4 20h4L20 8l-4-4L4 16z"/></svg>',
-    image: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><circle cx="9" cy="10.5" r="1.4"/><path d="M4.5 17l4-4 3 3 2.5-2.5L19 18"/></svg>',
-    layers: '<svg viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5zM3 13l9 5 9-5"/></svg>'
+  /* ---------------- preferences & state ---------------- */
+  var STORE_KEY = 'anat-notes-v2';
+  var DEFAULT_STATE = {
+    theme: 'light', sound: true, speech: true, motion: true, goal: 12, ttsRate: 1,
+    slides: {}, points: {}, bookmarks: {},
+    quiz: { attempts: 0, best: 0 },
+    today: { date: '', count: 0 },
+    streak: { days: 0, last: '' },
+    lastChapter: ''
   };
-
-  var TABS = [
-    { id: 'home', label: '今日', icon: 'home' },
-    { id: 'recite', label: '背诵', icon: 'recite' },
-    { id: 'quiz', label: '练习', icon: 'quiz' },
-    { id: 'learn', label: '讲解', icon: 'atlas' },
-    { id: 'ref', label: '速查', icon: 'ref' }
-  ];
-
-  /* ================= 路由 ================= */
-  var viewEl, tabEl;
-  var cur = { path: 'home', p: {} };
-  var RS = { mode: 'term', chapter: 'all', queue: [], i: 0, stage: 0, cloze: false, needBuild: true };
-
-  function parseHash() {
-    var h = (location.hash || '').replace(/^#\/?/, '');
-    var parts = h.split('?');
-    var p = {};
-    (parts[1] || '').split('&').forEach(function (kv) {
-      if (!kv) return;
-      var a = kv.split('=');
-      p[decodeURIComponent(a[0])] = decodeURIComponent(a[1] || '');
-    });
-    return { path: parts[0] || 'home', p: p };
-  }
-  function go(path, p) {
-    var q = '';
-    if (p) {
-      q = Object.keys(p).map(function (k) { return k + '=' + encodeURIComponent(p[k]); }).join('&');
-    }
-    location.hash = '#/' + path + (q ? '?' + q : '');
-  }
-  function renderTabs(active) {
-    tabEl.innerHTML = TABS.map(function (t) {
-      return '<button class="tab' + (t.id === active ? ' active' : '') + '" data-go="' + t.id + '">'
-        + ICON[t.icon] + '<span class="tab-label">' + t.label + '</span></button>';
-    }).join('');
-  }
-  function route() {
-    cur = parseHash();
-    if (cur.p.ch) { AT.chapter = cur.p.ch; AT.lscene = null; }
-    var okp = TABS.some(function (t) { return t.id === cur.path; }) || cur.path === 'atlas' || cur.path === 'feedback';
-    var tab = okp ? cur.path : 'home';
-    renderTabs(tab);
-    if (AT.viewer) { try { AT.viewer.destroy(); } catch (e) { } AT.viewer = null; }
-    if (INLINE.viewer) { try { INLINE.viewer.destroy(); } catch (e) { } INLINE.viewer = null; }
-    viewEl.innerHTML = '';
-    viewEl.className = 'view';
-    if (tab === 'home') viewHome(viewEl);
-    else if (tab === 'recite') viewRecite(viewEl);
-    else if (tab === 'quiz') viewQuiz(viewEl);
-    else if (tab === 'learn') viewLearn(viewEl);
-    else if (tab === 'atlas') viewAtlas(viewEl);
-    else if (cur.path === 'feedback') viewFeedback(viewEl);
-    else viewRef(viewEl);
-    window.scrollTo(0, 0);
-    fxPaint(viewEl);
-  }
-
-  /* ================= 首页 ================= */
-  function dueCount() {
-    var n = 0;
-    TERMS.forEach(function (t) { if (isDue('t', t.id)) n++; });
-    QA.forEach(function (q) { if (isDue('q', q.id)) n++; });
-    return n;
-  }
-  function masteredOf(kind, list) {
-    return list.filter(function (x) { return boxOf(kind, x.id) >= 4; }).length;
-  }
-  function chapterRows() {
-    return CH.map(function (c) {
-      var ts = TERMS.filter(function (t) { return t.chapter === c.id; });
-      var qs = QA.filter(function (t) { return t.chapter === c.id; });
-      var all = ts.length + qs.length;
-      if (!all) return null;
-      var done = masteredOf('t', ts) + masteredOf('q', qs);
-      return { c: c, all: all, done: done, pct: Math.round(done / all * 100) };
-    }).filter(Boolean);
-  }
-
-  function viewHome(v) {
-    var due = dueCount();
-    var st = statsToday();
-    var goal = S.prefs.goal || 30;
-    var mastered = masteredOf('t', TERMS) + masteredOf('q', QA);
-    var total = TERMS.length + QA.length;
-    var pct = clamp(Math.round(st.r / goal * 100), 0, 100);
-    var rows = chapterRows();
-    var tip = TIPS.length ? TIPS[(new Date().getDate() + (S.prefs.tipSeed || 0)) % TIPS.length] : null;
-    var img = IMAGES.length ? IMAGES[(new Date().getDate() + (S.prefs.imgSeed || 0)) % IMAGES.length] : null;
-
-    v.innerHTML =
-      '<section class="hero">'
-      + '<svg class="hero-spine" viewBox="0 0 120 220" fill="none" stroke="currentColor" stroke-width="1.5">'
-      + '<path d="M64 14 60 38 55 62 52 86 53 110 57 134 62 158 66 180 68 200" stroke-dasharray="2 4" opacity=".8"/>'
-      + '<g>'
-      + '<ellipse cx="64" cy="14" rx="12" ry="6"/><ellipse cx="60" cy="38" rx="13" ry="6.5"/>'
-      + '<ellipse cx="55" cy="62" rx="13.5" ry="6.8"/><ellipse cx="52" cy="86" rx="14" ry="7"/>'
-      + '<ellipse cx="53" cy="110" rx="14.5" ry="7.2"/><ellipse cx="57" cy="134" rx="14.5" ry="7.2"/>'
-      + '<ellipse cx="62" cy="158" rx="14" ry="7"/><ellipse cx="66" cy="180" rx="12.5" ry="6.3"/>'
-      + '<ellipse cx="68" cy="200" rx="11" ry="5.6"/>'
-      + '</g></svg>'
-      + '<div class="hero-eyebrow">' + E(fmtDate(new Date())) + '</div>'
-      + '<h1 class="hero-title home-h1">系统解剖学</h1>'
-      + '<div class="hero-sub">护理专业 · 期末复习　<span class="tiny muted">名词 ' + TERMS.length + ' · 简答 ' + QA.length + ' · 选择 ' + MCQ.length + '</span></div>'
-      + '<div class="hero-rule"></div>'
-      + '<div class="hero-stats">'
-      + '<div class="hero-stat"><b>' + due + '</b><span>今日待复习</span></div>'
-      + '<div class="hero-stat"><b>' + mastered + '<small style="font-size:12px;color:var(--ink-3)">/' + total + '</small></b><span>已掌握</span></div>'
-      + '<div class="hero-stat"><b>' + streak() + '</b><span>连续天数</span></div>'
-      + '</div></section>'
-
-      + '<section class="sec"><div class="card pad"><div class="ring-wrap">'
-      + '<div class="ring" style="--p:' + pct + '"><span class="ring-val">' + pct + '%</span></div>'
-      + '<div class="grow"><div class="row spread"><b style="font-size:14px">今日目标</b><span class="small muted">' + st.r + ' / ' + goal + ' 张</span></div>'
-      + '<div class="goal-bar"><i style="width:' + pct + '%"></i></div>'
-      + '<div class="small muted" style="margin-top:8px">' + (st.r >= goal ? '今天的目标完成了，休息一下也算学习。' : '还差 ' + (goal - st.r) + ' 张卡片，大约 ' + Math.max(1, Math.ceil((goal - st.r) / 8)) + ' 分钟。') + '</div>'
-      + '</div></div></div></section>'
-
-      + '<section class="sec"><div class="sec-hd"><h2 class="sec-title">开始学习</h2></div>'
-      + '<div class="quick-grid">'
-      + quickBtn('recite', 'book', '背诵卡片', due + ' 张待复习', '')
-      + quickBtn('quiz', 'quiz', '做一组题', '选择 / 填空 / 默写', 'vein')
-      + quickBtn('learn', 'atlas', '按章讲解', (window.ANAT.lectures || []).length + ' 章图文+模型', 'artery')
-      + quickBtn('ref', 'ref', '快速速查', TERMS.length + ' 条名词', '')
-      + '</div></section>'
-
-      + '<section class="sec"><div class="sec-hd"><h2 class="sec-title">章节掌握度</h2>'
-      + '<span class="sec-more">按正确率累计</span></div><div class="card pad">'
-      + rows.map(function (r) {
-        return '<div class="ch-row" style="--c:' + chColor(r.c.id) + '">'
-          + '<span class="ch-glyph">' + E(r.c.glyph) + '</span>'
-          + '<span class="ch-name">' + E(r.c.name) + '</span>'
-          + '<span class="ch-bar"><i style="width:' + r.pct + '%"></i></span>'
-          + '<span class="ch-num">' + r.done + '/' + r.all + '</span></div>';
-      }).join('') + '</div></section>'
-
-      + (tip ? ('<section class="sec"><div class="sec-hd"><h2 class="sec-title">' + (tip.kind === 'pitfall' ? '易错对比' : '记忆口诀') + '</h2>'
-        + '<button class="sec-more" data-act="next-tip">换一条</button></div>'
-        + '<div class="tip-card"><div class="tip-k">' + (tip.kind === 'pitfall' ? 'PITFALL' : 'MNEMONIC') + ' · ' + E(chName(tip.chapter)) + '</div>'
-        + '<h4>' + E(tip.title) + '</h4><p>' + E(tip.text) + '</p>'
-        + (tip.note ? '<p class="tiny muted" style="margin-top:8px">' + E(tip.note) + '</p>' : '')
-        + '</div></section>') : '')
-
-      + (img ? ('<section class="sec"><div class="sec-hd"><h2 class="sec-title">今日一图</h2>'
-        + '<button class="sec-more" data-act="next-img">换一张</button></div>'
-        + '<button class="card today" data-act="open-img">'
-        + '<span class="today-img"><img src="assets/img/' + E(img.file) + '" alt="" loading="lazy"></span>'
-        + '<span class="grow"><b>' + E(img.title) + '</b>'
-        + '<span class="small muted today-desc">' + E((img.desc || '').slice(0, 46)) + '</span>'
-        + '<span class="tiny" style="color:' + chColor(img.chapter) + '">' + E(chName(img.chapter)) + '</span></span>'
-        + '</button></section>') : '')
-
-      + '<section class="sec"><div class="row spread small muted" style="padding:4px 2px 0">'
-      + '<span>数据保存在本机浏览器，换设备不会同步。</span>'
-      + '<button class="btn btn-ghost" style="min-height:34px;padding:0 8px;font-size:12px" data-act="settings">管理数据</button>'
-      + '</div></section>';
-
-    on(v, '[data-go]', 'click', function (e) { go(e.currentTarget.dataset.go); });
-    var nt = $('[data-act="next-tip"]', v);
-    if (nt) nt.addEventListener('click', function () {
-      S.prefs.tipSeed = (S.prefs.tipSeed || 0) + 1; save(); viewHome(v);
-    });
-    var ni = $('[data-act="next-img"]', v);
-    if (ni) ni.addEventListener('click', function () {
-      S.prefs.imgSeed = (S.prefs.imgSeed || 0) + 1; save(); viewHome(v);
-    });
-    var oi = $('[data-act="open-img"]', v);
-    if (oi) oi.addEventListener('click', function () { openViewer(IMAGES.indexOf(img)); });
-    var sb = $('[data-act="settings"]', v);
-    if (sb) sb.addEventListener('click', openSettings);
-  }
-  function quickBtn(path, icon, title, sub, tone) {
-    return '<button class="quick" data-go="' + path + '">'
-      + '<span class="quick-ico ' + (tone || '') + '">' + ICON[icon] + '</span>'
-      + '<span class="grow"><b>' + E(title) + '</b><span>' + E(sub) + '</span></span></button>';
-  }
-  function on(root, sel, ev, fn) {
-    $$(sel, root).forEach(function (el) { el.addEventListener(ev, fn); });
-  }
-
-  /* ================= 背诵 ================= */
-  function buildQueue() {
-    var pool = RS.mode === 'qa' ? QA : RS.mode === 'tip' ? TIPS : TERMS;
-    if (RS.chapter !== 'all') {
-      pool = pool.filter(function (x) { return x.chapter === RS.chapter; });
-    }
-    if (RS.mode === 'tip') {
-      RS.queue = shuffle(pool).slice(0, 20);
-      RS.i = 0; RS.stage = 0;
-      return;
-    }
-    var kind = RS.mode === 'qa' ? 'q' : 't';
-    var now = Date.now(), due = [], fresh = [], later = [];
-    pool.forEach(function (x) {
-      var c = card(kind, x.id);
-      if (!c) fresh.push(x);
-      else if (c.d <= now) due.push({ x: x, d: c.d });
-      else later.push({ x: x, d: c.d });
-    });
-    due.sort(function (a, b) { return a.d - b.d; });
-    later.sort(function (a, b) { return a.d - b.d; });
-    var list = due.map(function (a) { return a.x; }).concat(shuffle(fresh));
-    if (list.length < 20) {
-      list = list.concat(later.map(function (a) { return a.x; }).slice(0, 20 - list.length));
-    }
-    RS.queue = list.slice(0, 20);
-    RS.i = 0; RS.stage = 0; RS.cloze = false;
-  }
-
-  function viewRecite(v) {
-    var pool = RS.mode === 'qa' ? QA : RS.mode === 'tip' ? TIPS : TERMS;
-    if (RS.needBuild) { buildQueue(); RS.needBuild = false; }
-    if (!RS.queue.length) {
-      v.innerHTML = segHTML([['term', '名词解释'], ['qa', '问答题'], ['tip', '口诀']], RS.mode)
-        + chipsHTML(RS.chapter, chaptersOf(pool))
-        + emptyBox('这个分类暂时没有内容', '换一个章节，或去「速查」里看看');
-      bindReciteChrome(v);
-      return;
-    }
-    renderRecite(v);
-  }
-
-  function renderRecite(v) {
-    var mode = RS.mode, chapter = RS.chapter;
-    var pool = mode === 'qa' ? QA : mode === 'tip' ? TIPS : TERMS;
-    v.innerHTML =
-      segHTML([['term', '名词解释'], ['qa', '问答题'], ['tip', '口诀']], mode)
-      + chipsHTML(chapter, chaptersOf(pool))
-      + '<div id="cardhost"></div>';
-    bindReciteChrome(v);
-    renderCard(v);
-  }
-  function segHTML(opts, active) {
-    return '<div class="seg">' + opts.map(function (o) {
-      return '<button data-mode="' + o[0] + '" class="' + (o[0] === active ? 'on' : '') + '">' + o[1] + '</button>';
-    }).join('') + '</div>';
-  }
-  function chipsHTML(active, avail) {
-    var ok = {};
-    (avail && avail.length ? avail : CH.map(function (c) { return c.id; })).forEach(function (id) { ok[id] = 1; });
-    var items = [['all', '全部', '#8d8277']];
-    CH.forEach(function (c) { if (ok[c.id]) items.push([c.id, c.name, c.color]); });
-    return '<div class="chips">' + items.map(function (it) {
-      return '<button class="chip ' + (it[0] === active ? 'active' : '') + '" data-ch="' + it[0] + '" style="--c:' + it[2] + '">'
-        + '<span class="dot"></span>' + E(it[1]) + '</button>';
-    }).join('') + '</div>';
-  }
-  function chaptersOf(list) {
-    var seen = {}, out = [];
-    list.forEach(function (x) { if (x && x.chapter && !seen[x.chapter]) { seen[x.chapter] = 1; out.push(x.chapter); } });
-    return out;
-  }
-  function bindReciteChrome(v) {
-    on(v, '[data-mode]', 'click', function (e) {
-      RS.mode = e.currentTarget.dataset.mode;
-      RS.needBuild = true; RS.i = 0; RS.stage = 0;
-      viewRecite(v);
-    });
-    on(v, '[data-ch]', 'click', function (e) {
-      RS.chapter = e.currentTarget.dataset.ch;
-      RS.needBuild = true; RS.i = 0; RS.stage = 0;
-      viewRecite(v);
-    });
-  }
-
-  function renderCard(v) {
-    var host = $('#cardhost', v);
-    if (!host) return;
-    if (RS.i >= RS.queue.length) { host.innerHTML = reciteDone(); bindDone(v); return; }
-    var it = RS.queue[RS.i];
-    var n = RS.queue.length;
-    var head = '<div class="quiz-top">'
-      + '<span class="counter">' + (RS.i + 1) + ' / ' + n + '</span>'
-      + '<div class="progress"><i style="width:' + Math.round(RS.i / n * 100) + '%"></i></div>'
-      + '<button class="btn btn-ghost" style="min-height:30px;padding:0 6px;font-size:12px" data-act="end">结束</button>'
-      + '</div>';
-
-    var body;
-    if (RS.mode === 'tip') {
-      body = tipCard(it);
-    } else if (RS.mode === 'qa') {
-      body = qaCard(it);
-    } else {
-      body = termCard(it);
-    }
-    host.innerHTML = head + body;
-    bindCard(v, it);
-  }
-
-  /* 章节 -> 可用 3D 场景 */
-  var CHSCENES = {
-    intro: ['skull'], osteo: ['skull', 'spine', 'thorax', 'lowerLimb'],
-    arthro: ['lowerLimb'], myo: ['lowerLimb'], digest: ['digest'],
-    urinary: ['urinary'], male: ['male'], sensory: ['eye'], endocrine: ['endocrine'],
-    cardio: ['heart'], resp: ['airway']
-  };
-
-  /* 按名字挑最贴题的场景：骨学里有「股骨」就上下肢，没有就颅骨 */
-  var SCENE_HINT = [
-    { sc: 'lowerLimb', kw: ['股骨', '胫骨', '腓骨', '髌骨', '髋', '股', '膝', '踝', '足', '跖', '坐骨', '耻骨', '髂'] },
-    { sc: 'spine', kw: ['椎', '骶', '尾骨', '髓核', '椎间盘'] },
-    { sc: 'thorax', kw: ['肋', '胸骨', '胸廓'] },
-    { sc: 'skull', kw: ['颅', '额骨', '顶骨', '颞', '枕', '蝶', '筛', '下颌', '颧', '上颌', '鼻骨', '腭', '犁骨', '囟'] },
-    { sc: 'heart', kw: ['心', '瓣', '房', '室', '冠状', '主动脉', '腔静脉'] },
-    { sc: 'airway', kw: ['气管', '支气管', '喉', '声门'] },
-    { sc: 'digest', kw: ['胃', '肠', '肝', '胆', '胰', '食管', '阑尾', '肛', '直肠'] },
-    { sc: 'urinary', kw: ['肾', '输尿管', '膀胱', '尿道'] },
-    { sc: 'male', kw: ['睾丸', '附睾', '输精管', '前列腺', '精囊', '阴囊', '阴茎'] },
-    { sc: 'eye', kw: ['眼球', '角膜', '巩膜', '虹膜', '晶状体', '视网膜', '玻璃体', '房水'] },
-    { sc: 'endocrine', kw: ['肾上腺', '垂体', '甲状腺', '胰岛'] }
-  ];
-  function sceneFor(chapter, name) {
-    var list = CHSCENES[chapter] || [];
-    if (!list.length) return null;
-    if (list.length === 1 && !name) return list[0];
-    if (name) {
-      for (var i = 0; i < SCENE_HINT.length; i++) {
-        var h = SCENE_HINT[i];
-        if (list.indexOf(h.sc) < 0) continue;
-        for (var j = 0; j < h.kw.length; j++) {
-          if (name.indexOf(h.kw[j]) >= 0) return h.sc;
+  function defaultState() { return JSON.parse(JSON.stringify(DEFAULT_STATE)); }
+  function loadState() {
+    var d = defaultState(), raw = null;
+    try { raw = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) { raw = null; }
+    if (raw && typeof raw === 'object') {
+      Object.keys(d).forEach(function (k) {
+        if (raw[k] === undefined || raw[k] === null) return;
+        if (d[k] && typeof d[k] === 'object' && !Array.isArray(d[k])) {
+          if (typeof raw[k] === 'object' && !Array.isArray(raw[k])) d[k] = Object.assign({}, d[k], raw[k]);
+        } else if (typeof d[k] === typeof raw[k]) {
+          d[k] = raw[k];
         }
-      }
-      var best = null, bestScore = 0;
-      list.forEach(function (id) {
-        var sc = (window.ANAT.m3d && M3D.scene) ? M3D.scene(id) : null;
-        if (!sc) return;
-        var score = 0;
-        sc.parts.forEach(function (p) {
-          var bare = p.n.replace(/^(左|右)/, '');
-          if (name.indexOf(bare) >= 0 || bare.indexOf(name) >= 0) score += 3;
-        });
-        if (score > bestScore) { bestScore = score; best = id; }
-      });
-      // 只有真的对上了部件名/关键词才给模型：宁可不给，也不拿心脏糊弄「掌浅弓」
-      if (best) return best;
-      return null;
-    }
-    return list[0];
-  }
-
-  /* 知识点旁的「视觉锚点」：可拖动的模型 + 对照图，同一张卡片里 */
-  function anchorBar(chapter, name, nkey) {
-    var imgs = [], grams = [];
-    if (name && name.length >= 2) {
-      for (var g = 0; g + 2 <= name.length && g < 6; g++) grams.push(name.substr(g, 2));
-    }
-    IMAGES.forEach(function (im, k) {
-      if (!chapter || im.chapter !== chapter) return;
-      var blob = im.title + ' ' + (im.desc || '') + ' '
-        + (im.labels || []).map(function (l) { return l.t; }).join(' ');
-      var s = 0;
-      grams.forEach(function (gr) { if (blob.indexOf(gr) >= 0) s++; });
-      if (s) imgs.push({ i: k, s: s });
-    });
-    imgs.sort(function (a, b) { return b.s - a.s; });
-    imgs = imgs.slice(0, 2);
-    var hit = true;
-    if (!imgs.length) {           /* 名对不上就退到本章图，保证每张卡都有对照 */
-      hit = false;
-      imgs = imagesOf(chapter, 1).map(function (i) { return { i: i, s: 0 }; });
-    }
-    var sc = sceneFor(chapter, name);
-    if (!imgs.length && !sc) return noteBox(nkey);
-    return '<div class="vis">'
-      + (sc ? '<div class="vis3d" data-v3d="' + sc + '" data-vn="' + E(name || '') + '"></div>' : '')
-      + (imgs.length ? '<div class="visimgs' + (imgs.length === 1 ? ' one' : '') + '">' + imgs.map(function (h) {
-        var im = IMAGES[h.i];
-        return '<figure class="visimg" data-vimg="' + h.i + '">'
-          + '<img src="assets/img/' + E(im.file) + '" alt="' + E(im.title) + '" loading="lazy">'
-          + '<figcaption>' + E(im.title) + (hit ? '' : ' · 本章') + '</figcaption></figure>';
-      }).join('') + '</div>' : '')
-      + '</div>'
-      + noteBox(nkey);
-  }
-
-  /* 笔记：随时写，自动存 */
-  function noteBox(nkey) {
-    if (!nkey) return '';
-    var val = S.notes[nkey] || '';
-    return '<div class="note' + (val ? ' has' : '') + '">'
-      + '<div class="note-hd"><span>我的笔记</span><i class="note-dot"></i></div>'
-      + '<textarea class="note-ta" data-note="' + E(nkey) + '" rows="2" placeholder="用自己的话记一句 —— 这个结构像什么、老师强调什么">' + E(val) + '</textarea>'
-      + '</div>';
-  }
-
-  var noteT = null;
-  function bindNotes(root) {
-    on(root, '[data-note]', 'input', function (e) {
-      var el = e.currentTarget, k = el.dataset.note, v = el.value;
-      var box = el.parentNode;
-      if (v.trim()) box.classList.add('has'); else box.classList.remove('has');
-      clearTimeout(noteT);
-      noteT = setTimeout(function () {
-        if (v.trim()) S.notes[k] = v; else delete S.notes[k];
-        save();
-      }, 300);
-    });
-  }
-
-  function termCard(t) {
-    var c = card('t', t.id);
-    var badge = '<span class="badge">' + E(chName(t.chapter)) + '</span>'
-      + (c && c.b >= 4 ? '<span class="badge vein">已掌握</span>' : '')
-      + (c && c.b > 0 && c.b < 4 ? '<span class="badge artery">复习中 · L' + c.b + '</span>' : '');
-    var ans = RS.stage > 0
-      ? '<div class="flash-ans"><div class="row spread" style="margin-bottom:8px">'
-        + '<span class="tiny muted">释义' + (RS.cloze ? '（点横线可揭示）' : '') + '</span>'
-        + '<button class="btn btn-ghost" style="min-height:28px;padding:0 6px;font-size:11.5px" data-act="cloze">'
-        + (RS.cloze ? '显示全文' : '挖空自测') + '</button></div>'
-        + '<div class="flash-ans-body">' + defHTML(t, RS.cloze) + '</div>'
-        + (t.tags && t.tags.length ? '<div class="row wrap" style="margin-top:12px">' + t.tags.map(function (g) {
-          return '<span class="badge">' + E(g) + '</span>';
-        }).join('') + '</div>' : '')
-        + '</div>'
-        + '<div class="rate-row">'
-        + '<button class="rate r1" data-rate="1">忘了<small>AGAIN</small></button>'
-        + '<button class="rate r2" data-rate="2">模糊<small>HARD</small></button>'
-        + '<button class="rate r3" data-rate="3">会了<small>GOOD</small></button>'
-        + '</div>'
-      : '<button class="btn btn-primary btn-block" data-act="reveal" style="margin-top:18px">显示答案</button>'
-        + '<div class="flash-hint">先在脑子里过一遍它的要素，再翻开</div>';
-
-    return '<div class="card flash' + (RS.stage === 0 ? ' flash-front' : '') + '">'
-      + '<div class="flash-meta">' + badge + '</div>'
-      + '<div class="flash-term">' + E(t.term) + '</div>'
-      + (t.en ? '<div class="flash-en">' + E(t.en) + '</div>' : '')
-      + anchorBar(t.chapter, t.term, 't:' + t.id)
-      + ans + '</div>';
-  }
-
-  function defHTML(t, clozeOn) {
-    var s = E(t.def);
-    var list = (t.clozes || []).filter(function (c) { return c && s.indexOf(E(c)) >= 0; });
-    list.sort(function (a, b) { return b.length - a.length; });
-    list.forEach(function (c, i) {
-      var w = E(c);
-      if (clozeOn) {
-        var blank = new Array(Math.max(2, Math.min(8, c.length)) + 1).join('＿');
-        s = s.replace(w, '<span class="cloze" data-c="' + i + '" data-w="' + w + '">' + blank + '</span>');
-      } else {
-        s = s.replace(w, '<span class="kw-mark">' + w + '</span>');
-      }
-    });
-    return s;
-  }
-
-  function qaCard(q) {
-    var stars = q.star ? '★'.repeat(Math.min(3, q.star)) : '';
-    var pts = qaPoints(q);
-    var shown = Math.min(RS.stage, pts.length);
-    var list = pts.slice(0, shown).map(function (p, i) {
-      return '<div class="row" style="align-items:flex-start;gap:8px;padding:5px 0">'
-        + '<span class="mono tiny" style="color:var(--gold);min-width:16px">' + (i + 1) + '</span>'
-        + '<span><b style="font-size:14px">' + E(p.k) + '</b>'
-        + (p.t ? ' <span class="small muted">' + E(p.t) + '</span>' : '') + '</span></div>';
-    }).join('');
-
-    var controls = '';
-    if (RS.stage === 0) {
-      controls = '<button class="btn btn-primary btn-block" data-act="reveal" style="margin-top:16px">回忆要点</button>'
-        + '<div class="flash-hint">先说一遍，再逐个对要点</div>';
-    } else if (shown < pts.length) {
-      controls = '<div class="row" style="margin-top:14px;gap:8px">'
-        + '<button class="btn grow" data-act="reveal">下一个要点</button>'
-        + '<button class="btn btn-ghost" data-act="all">全部显示</button></div>';
-    } else {
-      controls = '<div class="rate-row">'
-        + '<button class="rate r1" data-rate="1">答不全<small>AGAIN</small></button>'
-        + '<button class="rate r2" data-rate="2">基本会<small>HARD</small></button>'
-        + '<button class="rate r3" data-rate="3">很熟练<small>GOOD</small></button>'
-        + '</div>'
-        + '<details style="margin-top:12px"><summary class="small muted" style="cursor:pointer">看完整答案</summary>'
-        + '<div class="flash-ans" style="border-top:0;padding-top:8px">' + E(q.a) + '</div></details>';
-    }
-
-    return '<div class="card flash' + (RS.stage === 0 ? ' flash-front' : '') + '">'
-      + '<div class="flash-meta"><span class="badge">' + E(chName(q.chapter)) + '</span>'
-      + (stars ? '<span class="star">' + stars + '</span>' : '') + '</div>'
-      + '<div class="flash-q">' + E(q.q) + '</div>'
-      + anchorBar(q.chapter, q.q.slice(0, 6), 'q:' + q.id)
-      + (shown ? '<div class="flash-ans" style="margin-top:10px">' + list + '</div>' : '')
-      + controls + '</div>';
-  }
-
-  function qaPoints(q) {
-    if (q.points && q.points.length) {
-      return q.points.filter(function (p) { return p && p.k; }).map(function (p) { return { k: p.k, t: p.t || '' }; });
-    }
-    return q.a.split(/[，、；。,,;]/).map(function (s) { return s.trim(); })
-      .filter(function (s) { return s.length >= 2 && s.length <= 14; }).slice(0, 8)
-      .map(function (s) { return { k: s, t: '' }; });
-  }
-
-  function tipCard(t) {
-    return '<div class="card flash" style="justify-content:center">'
-      + '<div class="flash-meta"><span class="badge ' + (t.kind === 'pitfall' ? 'artery' : '') + '">'
-      + (t.kind === 'pitfall' ? '易错对比' : '记忆口诀') + '</span><span class="badge">' + E(chName(t.chapter)) + '</span></div>'
-      + '<div class="flash-term" style="font-size:21px">' + E(t.title) + '</div>'
-      + anchorBar(t.chapter, t.title.slice(0, 6), 'tip:' + (t.title || '').slice(0, 12))
-      + '<div class="flash-ans" style="border-top:1px dashed var(--line-2)">'
-      + '<div style="font-size:15px;line-height:1.9">' + E(t.text) + '</div>'
-      + (t.note ? '<div class="small muted" style="margin-top:10px">' + E(t.note) + '</div>' : '')
-      + '</div>'
-      + '<button class="btn btn-primary btn-block" data-act="next" style="margin-top:16px">下一条</button>'
-      + '</div>';
-  }
-
-  function bindCard(v, it) {
-    var host = $('#cardhost', v);
-    on(host, '[data-act="reveal"]', 'click', function () {
-      RS.stage++; renderCard(v);
-    });
-    on(host, '[data-act="all"]', 'click', function () {
-      RS.stage = 99; renderCard(v);
-    });
-    on(host, '[data-act="cloze"]', 'click', function () {
-      RS.cloze = !RS.cloze; renderCard(v);
-    });
-    on(host, '[data-act="next"]', 'click', function () {
-      RS.i++; RS.stage = 0; renderCard(v);
-    });
-    on(host, '[data-act="end"]', 'click', function () { RS.i = RS.queue.length; renderCard(v); });
-    on(host, '.cloze', 'click', function (e) {
-      var el = e.currentTarget;
-      if (el.dataset.w) el.textContent = el.dataset.w;
-      el.classList.add('on');
-    });
-    on(host, '[data-vimg]', 'click', function (e) { openViewer(+e.currentTarget.dataset.vimg); });
-    mountInline(host);
-    bindNotes(host);
-    on(host, '[data-rate]', 'click', function (e) {
-      var g = +e.currentTarget.dataset.rate;
-      if (RS.mode === 'tip') { RS.i++; renderCard(v); return; }
-      rate(RS.mode === 'qa' ? 'q' : 't', it.id, g);
-      RS.i++; RS.stage = 0; RS.cloze = false;
-      renderCard(v);
-    });
-  }
-  function reciteDone() {
-    var st = statsToday();
-    return '<div class="card result">'
-      + '<div class="score-big">' + RS.queue.length + '<small> 张</small></div>'
-      + '<div class="result-msg">这一组背完了。今天共背 ' + st.r + ' 张卡片。</div>'
-      + '<div class="row" style="gap:8px">'
-      + '<button class="btn grow" data-act="again">再来一组</button>'
-      + '<button class="btn btn-primary grow" data-go="quiz">去做题</button></div>'
-      + '<div class="small muted" style="margin-top:14px">下一轮复习会按记忆强度自动安排</div>'
-      + '</div>';
-  }
-  function bindDone(v) {
-    on(v, '[data-act="again"]', 'click', function () { RS.needBuild = true; RS.i = 0; viewRecite(v); });
-    on(v, '[data-go]', 'click', function (e) { go(e.currentTarget.dataset.go); });
-  }
-
-  /* ================= 练习 ================= */
-  var QZ = { mode: 'mix', chapter: 'all', items: [], i: 0, right: 0, done: false, answered: false, wrong: [], started: false };
-
-  function newQuiz(v) {
-    var pool = { mcq: MCQ.slice(), fill: FILL.slice(), dict: QA.slice() };
-    var ch = QZ.chapter;
-    if (ch !== 'all') {
-      Object.keys(pool).forEach(function (k) {
-        pool[k] = pool[k].filter(function (x) { return x.chapter === ch; });
       });
     }
-    var items = [];
-    function take(kind, n) {
-      var src = shuffle(pool[kind]);
-      for (var i = 0; i < Math.min(n, src.length); i++) items.push({ kind: kind, x: src[i] });
-    }
-    if (QZ.mode === 'mix') { take('mcq', 6); take('fill', 3); take('dict', 1); }
-    else if (QZ.mode === 'mcq') take('mcq', 10);
-    else if (QZ.mode === 'fill') take('fill', 10);
-    else if (QZ.mode === 'dict') take('dict', 5);
-    items = shuffle(items);
-    if (!items.length) { toast('这个分类暂时没有题目'); return false; }
-    QZ.items = items; QZ.i = 0; QZ.right = 0; QZ.wrong = []; QZ.done = false; QZ.answered = false; QZ.started = true;
-    renderQuiz(v);
-    return true;
+    if (d.theme !== 'dark') d.theme = 'light';
+    if (typeof d.goal !== 'number' || d.goal < 1) d.goal = 12;
+    if (typeof d.ttsRate !== 'number' || d.ttsRate < 0.5) d.ttsRate = 1;
+    return d;
+  }
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) { /* 无痕模式等 */ }
+  }
+  var S = loadState();
+  var reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  function applyPrefs() {
+    rootEl.setAttribute('data-theme', S.theme === 'dark' ? 'dark' : 'light');
+    if (S.motion) rootEl.removeAttribute('data-motion'); else rootEl.setAttribute('data-motion', 'off');
+    var mt = document.getElementById('meta-theme');
+    if (mt) mt.setAttribute('content', S.theme === 'dark' ? '#12161B' : '#F4EFE6');
   }
 
-  function viewQuiz(v) {
-    if (!QZ.started) { quizIntro(v); return; }
-    renderQuiz(v);
+  /* ---------------- dates / progress ---------------- */
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function dayStr(d) { d = d || new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function yesterdayStr() { var d = new Date(); d.setDate(d.getDate() - 1); return dayStr(d); }
+  function dateLabel() {
+    var d = new Date(), wd = ['日', '一', '二', '三', '四', '五', '六'][d.getDay()];
+    return (d.getMonth() + 1) + '月' + d.getDate() + '日 · 周' + wd;
   }
-  function quizIntro(v) {
-    var pool = QZ.mode === 'mcq' ? MCQ : QZ.mode === 'fill' ? FILL : QZ.mode === 'dict' ? QA : MCQ.concat(FILL, QA);
-    var wb = wrongItems();
-    v.innerHTML =
-      '<section class="sec" style="margin-top:6px"><div class="sec-hd"><h2 class="sec-title">练习</h2>'
-      + '<span class="sec-more">' + MCQ.length + ' 选择 · ' + FILL.length + ' 填空 · ' + QA.length + ' 默写</span></div>'
-      + '<div class="card pad">'
-      + '<div class="small muted" style="margin-bottom:6px">题型</div>'
-      + segHTML([['mix', '综合卷'], ['mcq', '最佳选择'], ['fill', '填空'], ['dict', '默写']], QZ.mode)
-      + '<div class="small muted" style="margin:14px 0 6px">章节</div>'
-      + chipsHTML(QZ.chapter, chaptersOf(pool))
-      + '<button class="btn btn-primary btn-block" data-act="start" style="margin-top:14px">开始练习</button>'
-      + '<div class="small muted" style="margin-top:12px;text-align:center">综合卷：6 选择 + 3 填空 + 1 默写</div>'
-      + '</div>'
-      + (wb.length ? ('<button class="btn btn-block" data-act="wrongbook" style="margin-top:10px">错题本 · ' + wb.length + ' 题待重做</button>') : '')
-      + '<div class="small muted" style="margin-top:14px;text-align:center">做错的题会自动进错题本，重做对了也不会消失，直到你手动清空</div>'
-      + '</section>';
-    on(v, '[data-mode]', 'click', function (e) {
-      QZ.mode = e.currentTarget.dataset.mode; quizIntro(v);
-    });
-    on(v, '[data-ch]', 'click', function (e) {
-      QZ.chapter = e.currentTarget.dataset.ch; quizIntro(v);
-    });
-    $('[data-act="start"]', v).addEventListener('click', function () { newQuiz(v); });
-    var wbb = $('[data-act="wrongbook"]', v);
-    if (wbb) wbb.addEventListener('click', function () {
-      var items = wrongItems();
-      if (!items.length) return toast('错题本是空的');
-      QZ.items = items; QZ.i = 0; QZ.right = 0; QZ.wrong = []; QZ.answered = false;
-      QZ.started = true; renderQuiz(v);
-    });
-  }
-
-  function wrongItems() {
-    var out = [];
-    Object.keys(S.wrong).forEach(function (k) {
-      var a = k.split(':'), id = a[1], kind = a[0];
-      var src = kind === 'mcq' ? MCQ : kind === 'fill' ? FILL : QA;
-      var x = src.filter(function (y) { return y.id === id; })[0];
-      if (x) out.push({ kind: kind, x: x });
-    });
-    return out;
-  }
-
-  function renderQuiz(v) {
-    if (QZ.i >= QZ.items.length) { renderResult(v); return; }
-    var it = QZ.items[QZ.i];
-    var n = QZ.items.length;
-    var head = '<div class="quiz-top">'
-      + '<span class="counter">' + (QZ.i + 1) + ' / ' + n + '</span>'
-      + '<div class="progress"><i style="width:' + Math.round(QZ.i / n * 100) + '%"></i></div>'
-      + '<button class="btn btn-ghost" style="min-height:30px;padding:0 6px;font-size:12px" data-act="quit">结束</button>'
-      + '</div>';
-
-    var body = '';
-    if (it.kind === 'mcq') body = mcqHTML(it.x);
-    else if (it.kind === 'fill') body = fillHTML(it.x);
-    else body = dictHTML(it.x);
-
-    v.innerHTML = head + body;
-    bindQuiz(v, it);
-  }
-
-  function mcqHTML(m) {
-    var opts = m.opts.map(function (o, i) {
-      return '<button class="opt" data-opt="' + i + '"><span class="opt-key">' + 'ABCDE'[i] + '</span><span>' + E(o) + '</span></button>';
-    }).join('');
-    return '<div class="card pad" style="padding:18px 16px">'
-      + '<div class="flash-meta"><span class="badge vein">最佳选择题</span><span class="badge">' + E(chName(m.chapter)) + '</span></div>'
-      + '<div class="q-text"><span class="qno">Q' + pad(QZ.i + 1) + '</span>' + E(m.q) + '</div>'
-      + '<div class="opts">' + opts + '</div>'
-      + '<div id="exp"></div>'
-      + '<button class="btn btn-primary btn-block" data-act="next" style="margin-top:14px;display:none">下一题</button>'
-      + '</div>';
-  }
-  function fillHTML(f) {
-    var parts = parseFill(f.text);
-    var html = parts.map(function (p) {
-      if (p.t != null) return E(p.t);
-      return '<input class="blank" data-b autocomplete="off" autocapitalize="off" spellcheck="false">';
-    }).join('');
-    return '<div class="card pad" style="padding:18px 16px">'
-      + '<div class="flash-meta"><span class="badge">填空题</span><span class="badge">' + E(chName(f.chapter)) + '</span></div>'
-      + '<div class="fill-text">' + html + '</div>'
-      + '<div id="exp"></div>'
-      + '<button class="btn btn-primary btn-block" data-act="check" style="margin-top:16px">检查答案</button>'
-      + '<button class="btn btn-primary btn-block" data-act="next" style="margin-top:14px;display:none">下一题</button>'
-      + '</div>';
-  }
-  function parseFill(text) {
-    var parts = [], i = 0, re = /\{([^}]+)\}/g, m;
-    while ((m = re.exec(text))) {
-      if (m.index > i) parts.push({ t: text.slice(i, m.index) });
-      parts.push({ b: m[1].split('|').map(function (s) { return s.trim(); }) });
-      i = m.index + m[0].length;
-    }
-    if (i < text.length) parts.push({ t: text.slice(i) });
-    return parts;
-  }
-  function dictHTML(q) {
-    return '<div class="card pad" style="padding:18px 16px">'
-      + '<div class="flash-meta"><span class="badge artery">默写</span><span class="badge">' + E(chName(q.chapter)) + '</span>'
-      + (q.star ? '<span class="star">' + '★'.repeat(Math.min(3, q.star)) + '</span>' : '') + '</div>'
-      + '<div class="q-text"><span class="qno">Q' + pad(QZ.i + 1) + '</span>' + E(q.q) + '</div>'
-      + '<textarea class="write-area" id="wa" placeholder="在这里写答案，想到几条写几条……"></textarea>'
-      + '<div id="exp"></div>'
-      + '<button class="btn btn-primary btn-block" data-act="check" style="margin-top:12px">提交自评</button>'
-      + '<button class="btn btn-primary btn-block" data-act="next" style="margin-top:12px;display:none">下一题</button>'
-      + '</div>';
-  }
-
-  function bindQuiz(v, it) {
-    var nextBtn = $('[data-act="next"]', v);
-    if (nextBtn) nextBtn.addEventListener('click', function () {
-      QZ.i++; QZ.answered = false; renderQuiz(v);
-    });
-    var quit = $('[data-act="quit"]', v);
-    if (quit) quit.addEventListener('click', function () { QZ.started = false; QZ.done = true; renderResult(v); });
-
-    if (it.kind === 'mcq') {
-      on(v, '[data-opt]', 'click', function (e) {
-        if (QZ.answered) return;
-        QZ.answered = true;
-        var m = it.x;
-        var chosen = +e.currentTarget.dataset.opt;
-        var ok = chosen === m.ans;
-        $$('[data-opt]', v).forEach(function (b) {
-          var i = +b.dataset.opt;
-          b.classList.add(i === m.ans ? 'correct' : (i === chosen ? 'wrong' : 'dim'));
-        });
-        var exp = $('#exp', v);
-        if (exp) exp.innerHTML = '<div class="exp"><b>' + (ok ? '答对了' : '正确答案：' + 'ABCDE'[m.ans]) + '</b>'
-          + (m.exp ? '　' + E(m.exp) : '') + '</div>';
-        score(ok, 'mcq', m.id);
-        if (nextBtn) nextBtn.style.display = '';
-      });
-    } else if (it.kind === 'fill') {
-      var checkBtn = $('[data-act="check"]', v);
-      if (checkBtn) checkBtn.addEventListener('click', function () {
-        if (QZ.answered) return;
-        QZ.answered = true;
-        var f = it.x;
-        var ins = $$('[data-b]', v);
-        var blanks = parseFill(f.text).filter(function (p) { return p.b; });
-        var allOk = true;
-        ins.forEach(function (inp, i) {
-          var b = blanks[i];
-          var ok = b && b.b.some(function (ans) { return looseEq(inp.value, ans); });
-          inp.classList.add(ok ? 'ok' : 'bad');
-          inp.disabled = true;
-          if (!ok) {
-            allOk = false;
-            inp.value = (inp.value ? inp.value + ' → ' : '') + b.b[0];
-          }
-        });
-        var exp = $('#exp', v);
-        if (exp) exp.innerHTML = '<div class="exp"><b>' + (allOk ? '全部正确' : '有 ' + ins.filter(function (i) { return i.classList.contains('bad'); }).length + ' 个空需要再看一眼') + '</b>　' + (f.exp ? E(f.exp) : '') + '</div>';
-        score(allOk, 'fill', f.id);
-        if (nextBtn) nextBtn.style.display = '';
-      });
-    } else {
-      var cbtn = $('[data-act="check"]', v);
-      if (cbtn) cbtn.addEventListener('click', function () {
-        if (QZ.answered) return;
-        QZ.answered = true;
-        var q = it.x;
-        var txt = ($('#wa', v) || {}).value || '';
-        var kws = qaPoints(q).map(function (p) { return p.k; });
-        var hits = kws.filter(function (k) { return norm(txt).indexOf(norm(k)) >= 0; });
-        var ok = kws.length ? hits.length / kws.length >= 0.6 : txt.length > 20;
-        var exp = $('#exp', v);
-        if (exp) exp.innerHTML = '<div class="exp"><b>要点命中 ' + hits.length + ' / ' + kws.length + '</b>'
-          + '<div class="kw-list">' + kws.map(function (k) {
-            var hit = hits.indexOf(k) >= 0;
-            return '<span class="kw' + (hit ? '' : ' miss') + '">' + (hit ? '✓ ' : '· ') + E(k) + '</span>';
-          }).join('') + '</div>'
-          + '<details style="margin-top:10px"><summary style="cursor:pointer;font-size:12px;color:var(--vein)">对照标准答案</summary>'
-          + '<div style="margin-top:8px;line-height:1.9">' + E(q.a) + '</div></details></div>';
-        score(ok, 'dict', q.id);
-        if (nextBtn) nextBtn.style.display = '';
-      });
-    }
-  }
-
-  function looseEq(a, b) {
-    var x = norm(a), y = norm(b);
-    if (!x) return false;
-    if (x === y) return true;
-    if (x.indexOf(y) >= 0 && y.length >= 2) return true;
-    if (y.indexOf(x) >= 0 && x.length >= 2 && x.length / y.length >= 0.6) return true;
+  function ensureToday() {
+    var t = dayStr();
+    if (!S.today || S.today.date !== t) { S.today = { date: t, count: 0 }; return true; }
     return false;
   }
-
-  function score(ok, kind, id) {
-    bump('q');
-    if (ok) { bump('c'); QZ.right++; }
-    else {
-      QZ.wrong.push({ kind: kind, id: id });
-      S.wrong[kind + ':' + id] = Date.now();
-      if (kind === 'dict') rate('q', id, 1);
-      save();
+  function refreshStreak() {
+    if (S.streak.last && S.streak.last !== dayStr() && S.streak.last !== yesterdayStr()) S.streak.days = 0;
+  }
+  function bumpToday() {
+    ensureToday();
+    S.today.count++;
+    if (S.streak.last !== S.today.date) {
+      S.streak.days = (S.streak.last === yesterdayStr()) ? (S.streak.days || 0) + 1 : 1;
+      S.streak.last = S.today.date;
+    }
+    save();
+    refreshChromeCounts();
+    if (S.today.count === S.goal) {
+      sfx('complete');
+      confetti(60);
+      toast('今日目标达成，红笔又进账了');
     }
   }
-
-  function renderResult(v) {
-    var n = QZ.items.length || 1;
-    var pct = Math.round(QZ.right / n * 100);
-    var msg = pct >= 90 ? '稳定了，可以去背新的章节。' : pct >= 70 ? '基础可以，错的这几道再看一遍。' : pct >= 50 ? '有一半没记住，建议回到背诵卡片。' : '先把名词解释过一遍再来做题。';
-    v.innerHTML = '<div class="card result">'
-      + '<div class="score-big">' + pct + '<small>%</small></div>'
-      + '<div class="result-msg">' + QZ.right + ' / ' + n + ' 题正确　' + E(msg) + '</div>'
-      + (QZ.wrong.length ? '<div style="text-align:left;margin-bottom:16px">'
-        + '<div class="small muted" style="margin-bottom:8px">错题（已进错题本）</div>'
-        + QZ.wrong.map(function (w) {
-          var t = w.kind === 'mcq' ? MCQ.filter(function (x) { return x.id === w.id; })[0]
-            : w.kind === 'fill' ? FILL.filter(function (x) { return x.id === w.id; })[0]
-              : QA.filter(function (x) { return x.id === w.id; })[0];
-          if (!t) return '';
-          var label = w.kind === 'mcq' ? t.q : w.kind === 'fill' ? t.text.replace(/[{}]/g, '') : t.q;
-          return '<div class="ref-item"><div class="ref-q"><span class="ref-dot"></span><span>' + E(label) + '</span></div></div>';
-        }).join('') + '</div>' : '')
-      + '<div class="row" style="gap:8px">'
-      + '<button class="btn grow" data-act="retry">再来一组</button>'
-      + '<button class="btn btn-primary grow" data-act="home">回首页</button></div>'
-      + (QZ.wrong.length ? '<button class="btn btn-ghost btn-block" data-act="wrong" style="margin-top:8px">只练错题（' + QZ.wrong.length + '）</button>' : '')
-      + '</div>';
-    on(v, '[data-act="retry"]', 'click', function () { QZ.started = false; quizIntro(v); });
-    on(v, '[data-act="home"]', 'click', function () { QZ.started = false; go('home'); });
-    var wb = $('[data-act="wrong"]', v);
-    if (wb) wb.addEventListener('click', function () {
-      var items = QZ.wrong.map(function (w) {
-        var x = w.kind === 'mcq' ? MCQ.filter(function (y) { return y.id === w.id; })[0]
-          : w.kind === 'fill' ? FILL.filter(function (y) { return y.id === w.id; })[0]
-            : QA.filter(function (y) { return y.id === w.id; })[0];
-        return x ? { kind: w.kind, x: x } : null;
-      }).filter(Boolean);
-      QZ.items = items; QZ.i = 0; QZ.right = 0; QZ.wrong = []; QZ.answered = false;
-      renderQuiz(v);
-    });
+  function refreshChromeCounts() {
+    $$('[data-today-count]').forEach(function (el) { el.textContent = S.today.count; });
+    $$('[data-goal-num]').forEach(function (el) { el.textContent = S.goal; });
+    $$('[data-goal-text]').forEach(function (el) { el.textContent = S.today.count + ' / ' + S.goal; });
+    var pct = Math.min(100, Math.round(S.today.count / Math.max(1, S.goal) * 100));
+    $$('[data-goal-fill]').forEach(function (el) { el.style.width = pct + '%'; });
+    $$('[data-streak-days]').forEach(function (el) { el.textContent = S.streak.days; });
   }
 
-  /* ================= 图解（图片 / 3D） ================= */
-  var AT = { chapter: 'all', mode: 'img', scene: 'urinary', sel: -1, viewer: null, iso: false };
-  var MOD = { loading: false, queue: [], err: false };
-
-  /* 按需依次加载 three.js → viewer3d.js → m3d.js（不进首屏） */
-  function loadM3(cb) {
-    if (window.ANAT && window.ANAT.m3d && window.M3D) return cb();
-    MOD.queue.push(cb);
-    if (MOD.loading) return;
-    MOD.loading = true;
-    var chain = ['assets/vendor/three.min.js', 'assets/js/viewer3d.js', 'assets/js/data/m3d.js'];
-    var i = 0;
-    function flush(err) {
-      MOD.loading = false;
-      if (err) MOD.err = true;
-      var q = MOD.queue; MOD.queue = [];
-      q.forEach(function (f) { try { f(); } catch (e) { } });
-    }
-    (function next() {
-      if (i >= chain.length) return flush(false);
-      var s = document.createElement('script');
-      s.src = chain[i++];
-      s.async = false;
-      s.onload = next;
-      s.onerror = function () { flush(true); };
-      document.head.appendChild(s);
-    })();
-  }
-
-  /* 结构名 -> 相关知识（自动匹配，名称越长越准） */
-  function relTo(name) {
-    var t = [], q = [], im = [];
-    if (!name || name.length < 2) return { terms: t, qa: q, imgs: im };
-    var bare = name.replace(/^(左|右)/, '');
-    var keys = bare !== name ? [name, bare] : [name];
-    keys.forEach(function (k) {
-      TERMS.forEach(function (x) {
-        if (t.indexOf(x) < 0 && (x.term.indexOf(k) >= 0 || (bare.length > 2 && x.term.indexOf(bare) >= 0))) t.push(x);
-      });
-    });
-    if (t.length < 3) {
-      keys.forEach(function (k) {
-        TERMS.forEach(function (x) { if (t.indexOf(x) < 0 && x.def.indexOf(k) >= 0) t.push(x); });
-      });
-    }
-    keys.forEach(function (k) {
-      QA.forEach(function (x) { if (q.indexOf(x) < 0 && x.q.indexOf(k) >= 0) q.push(x); });
-    });
-    keys.forEach(function (k) {
-      IMAGES.forEach(function (x) {
-        var blob = x.title + ' ' + (x.desc || '') + ' '
-          + (x.labels || []).map(function (l) { return l.t; }).join(' ');
-        if (blob.indexOf(k) >= 0 && im.indexOf(IMAGES.indexOf(x)) < 0 && im.length < 3) im.push(IMAGES.indexOf(x));
-      });
-    });
-    return { terms: t.slice(0, 3), qa: q.slice(0, 3), imgs: im };
-  }
-
-  /* ================= 讲解页：图文 + 模型同屏 ================= */
-  var SCENE_NAME = {
-    skull: '颅骨', spine: '脊柱', thorax: '胸廓', lowerLimb: '下肢骨',
-    digest: '消化管', urinary: '泌尿', male: '男性生殖', eye: '眼球', endocrine: '内分泌'
+  /* ---------------- data derived ---------------- */
+  var CHMAP = {};
+  CH.forEach(function (ch) { CHMAP[ch.id] = ch; });
+  var CH_COLORS = {
+    'lower-limb': '#9C6B3F', 'myology': '#8D5A4A', 'digestive': '#A8562F', 'respiratory': '#4B7C74',
+    'female-repro': '#9C5B76', 'circulation': '#A83A2F', 'sense-organs': '#8A6D3B', 'nervous-intro': '#4A5570',
+    'spinal-cord': '#56688F', 'brainstem': '#3F6B8E', 'cerebellum': '#6D5B8C', 'spinal-nerves': '#3F7A6B',
+    'cranial-nerves': '#7A5A9C', 'autonomic': '#8A6D3B'
   };
-  function learnList() { return window.ANAT.lectures || []; }
-
-  function imagesOf(ch, n) {
-    var out = [];
-    IMAGES.forEach(function (im, k) { if (im.chapter === ch) out.push(k); });
-    return out.slice(0, n || 2);
-  }
-
-  function mediaCard(ch) {
-    var sc = CHSCENES[ch] || [], imgs = imagesOf(ch, 2);
-    if (!sc.length && !imgs.length) return '';
-    var useId = (AT.lscene && sc.indexOf(AT.lscene) >= 0) ? AT.lscene : sc[0];
-    var h = '<div class="card pad" style="margin-bottom:12px">'
-      + '<div class="sec-hd"><div class="sec-title">对着看</div>'
-      + '<span class="sec-more">模型 / 图谱</span></div>';
-    if (sc.length && sc.length > 1) {
-      h += '<div class="seg" style="margin-bottom:8px">' + sc.map(function (s) {
-        return '<button data-lsc="' + s + '"' + (s === useId ? ' class="on"' : '') + '>'
-          + E(SCENE_NAME[s] || s) + '</button>';
-      }).join('') + '</div>';
-    }
-    if (sc.length) {
-      h += '<div class="vis3d" data-v3d="' + useId + '" data-vn=""></div>';
-    }
-    if (imgs.length) {
-      h += '<div class="visimgs' + (imgs.length === 1 ? ' one' : '') + '">' + imgs.map(function (idx) {
-        var im = IMAGES[idx];
-        return '<figure class="visimg" data-vimg="' + idx + '">'
-          + '<img src="assets/img/' + E(im.file) + '" alt="' + E(im.title) + '" loading="lazy">'
-          + '<figcaption>' + E(im.title) + '</figcaption></figure>';
-      }).join('') + '</div>';
-    }
-    h += '<p class="tiny muted" style="margin:8px 0 0">手指拖动旋转，点结构看名字 —— 图和模型是同一批结构，边看边读下面的讲解。</p>'
-      + '</div>';
-    return h;
-  }
-
-  function viewLearn(v) {
-    var L = learnList();
-    if (!L.length) {
-      v.innerHTML = '<div class="card pad"><p class="lec-p">讲解数据没加载上，检查 assets/js/data/lecture.js 是否存在。</p></div>';
-      return;
-    }
-    var ch = AT.chapter;
-    if (!L.some(function (x) { return x.chapter === ch; })) ch = L[0].chapter;
-    AT.chapter = ch;
-    var lec = L.filter(function (x) { return x.chapter === ch; })[0];
-    var c = CHMAP[ch] || { name: ch, glyph: '解' };
-    var idx = -1;
-    L.forEach(function (x, k) { if (x.chapter === ch) idx = k; });
-    var prev = L[idx - 1], next = L[idx + 1];
-
-    var html = '<div class="learn-hd">'
-      + '<div class="learn-glyph">' + E(c.glyph || '解') + '</div>'
-      + '<div><h2>' + E(lec.title || c.name) + '</h2>'
-      + '<p>' + E(c.name) + ' · ' + (lec.sections || []).length + ' 段讲解 · ' + ((lec.pitfalls || []).length) + ' 个易错点</p></div>'
-      + '</div>';
-
-    html += '<div class="chips" style="margin-bottom:12px">' + CH.map(function (x) {
-      var has = L.some(function (y) { return y.chapter === x.id; });
-      return '<button class="chip' + (x.id === ch ? ' active' : '') + '" data-lch="' + x.id + '"'
-        + (has ? '' : ' style="opacity:.45"') + '>' + E(x.name) + '</button>';
-    }).join('') + '</div>';
-
-    if (lec.hook) html += '<p class="lec-p" style="color:var(--cy);font-size:13px;letter-spacing:.04em">' + E(lec.hook) + '</p>';
-
-    html += mediaCard(ch);
-
-    var secs = lec.sections || [];
-    html += '<div class="card pad" style="margin-bottom:12px">';
-    secs.forEach(function (s, i) {
-      html += '<div class="lec-sec"><h3>' + E(s.h) + '<i>' + ('0' + (i + 1)).slice(-2) + '</i></h3>'
-        + '<p class="lec-p">' + E(s.b) + '</p></div>';
+  function chapterColor(id) { return CH_COLORS[id] || '#A83A2F'; }
+  function chapterIndex(id) { for (var i = 0; i < CH.length; i++) if (CH[i].id === id) return i; return -1; }
+  function slidesOf(ch) { return (ch.pages || []).filter(function (pg) { return pg.p && pg.p.length; }); }
+  function paraHas(para, lv) { return (para.runs || []).some(function (r) { return r.lv === lv; }); }
+  function paraText(para) { return (para.runs || []).map(function (r) { return r.t || ''; }).join(''); }
+  function paraRunsHtml(runs) {
+    var out = '';
+    (runs || []).forEach(function (r) {
+      var t = esc(r.t);
+      if (r.lv === 'core' || r.lv === 'key') out += '<mark class="hl hl-' + r.lv + '">' + t + '</mark>';
+      else out += t;
     });
-    html += '</div>';
-
-    if ((lec.pitfalls || []).length) {
-      html += '<div class="card pad" style="margin-bottom:12px">'
-        + '<div class="sec-hd"><div class="sec-title">最容易错的地方</div></div>';
-      lec.pitfalls.forEach(function (p) {
-        html += '<div class="lec-callout warn"><b>' + E(p.t) + '</b><br>' + E(p.d) + '</div>';
-      });
-      html += '</div>';
-    }
-
-    var tips = TIPS.filter(function (t) { return t.chapter === ch; });
-    if (tips.length) {
-      html += '<div class="card pad" style="margin-bottom:12px">'
-        + '<div class="sec-hd"><div class="sec-title">口诀</div></div>';
-      tips.forEach(function (t) {
-        html += '<div class="lec-callout"><b>' + E(t.title) + '</b><br>' + E(t.text) + '</div>';
-      });
-      html += '</div>';
-    }
-
-    if (lec.exam) {
-      html += '<div class="card pad" style="margin-bottom:12px"><div class="sec-hd">'
-        + '<div class="sec-title">考试怎么考这章</div></div>'
-        + '<p class="lec-p">' + E(lec.exam) + '</p></div>';
-    }
-
-    html += '<div class="card pad" style="margin-bottom:12px">'
-      + '<div class="sec-hd"><div class="sec-title">这章的笔记</div></div>'
-      + noteBox('lec:' + ch) + '</div>';
-
-    html += '<div class="learn-nav">'
-      + (prev ? '<button class="btn btn-ghost" data-lgo="' + E(prev.chapter) + '">上一章</button>' : '')
-      + (next ? '<button class="btn btn-ghost" data-lgo="' + E(next.chapter) + '">下一章</button>' : '')
-      + '</div>';
-    html += '<div class="learn-nav">'
-      + '<button class="btn btn-primary" data-lrecite="' + E(ch) + '">背这章</button>'
-      + '<button class="btn btn-ghost" data-lquiz="' + E(ch) + '">练这章</button>'
-      + '</div>';
-
-    v.innerHTML = html;
-
-    on(v, '[data-lch]', 'click', function (e) { AT.chapter = e.currentTarget.dataset.lch; AT.lscene = null; viewLearn(v); window.scrollTo(0, 0); });
-    on(v, '[data-lgo]', 'click', function (e) { AT.chapter = e.currentTarget.dataset.lgo; AT.lscene = null; viewLearn(v); window.scrollTo(0, 0); });
-    on(v, '[data-lsc]', 'click', function (e) { AT.lscene = e.currentTarget.dataset.lsc; viewLearn(v); });
-    on(v, '[data-lrecite]', 'click', function (e) { go('recite', { ch: e.currentTarget.dataset.lrecite }); });
-    on(v, '[data-lquiz]', 'click', function (e) { go('quiz', { ch: e.currentTarget.dataset.lquiz }); });
-    on(v, '[data-vimg]', 'click', function (e) { openViewer(+e.currentTarget.dataset.vimg); });
-    mountInline(v);
-    bindNotes(v);
-  }
-
-  function viewAtlas(v) {
-    var seg = '<div class="seg" style="margin:0 0 12px">'
-      + '<button data-mode="img"' + (AT.mode === 'img' ? ' class="on"' : '') + '>图片</button>'
-      + '<button data-mode="3d"' + (AT.mode === '3d' ? ' class="on"' : '') + '>3D 模型</button></div>';
-    v.innerHTML = '<section class="sec" style="margin-top:6px">'
-      + '<div class="sec-hd"><h2 class="sec-title">图解与结构</h2>'
-      + '<span class="sec-more">' + (AT.mode === 'img' ? IMAGES.length + ' 张图' : '可旋转模型') + '</span></div>'
-      + seg
-      + (AT.mode === 'img' ? imgBlock() : modelBlock())
-      + '</section>';
-    on(v, '[data-mode]', 'click', function (e) {
-      AT.mode = e.currentTarget.dataset.mode;
-      if (AT.viewer) { try { AT.viewer.destroy(); } catch (x) { } AT.viewer = null; }
-      viewAtlas(v);
-    });
-    if (AT.mode === 'img') {
-      on(v, '[data-ch]', 'click', function (e) { AT.chapter = e.currentTarget.dataset.ch; viewAtlas(v); });
-      on(v, '[data-img]', 'click', function (e) { openViewer(+e.currentTarget.dataset.img); });
-    } else {
-      on(v, '[data-scene]', 'click', function (e) {
-        AT.scene = e.currentTarget.dataset.scene; AT.sel = -1;
-        viewAtlas(v);
-      });
-      on(v, '[data-part]', 'click', function (e) {
-        AT.sel = +e.currentTarget.dataset.part;
-        if (AT.viewer) AT.viewer.select(AT.sel);
-        paintM3(v);
-      });
-      on(v, '[data-act="m3-reset"]', 'click', function () {
-        if (AT.viewer) AT.viewer.reset();
-        AT.sel = -1; AT.iso = false; paintM3(v);
-      });
-      on(v, '[data-act="m3-iso"]', 'click', function () {
-        AT.iso = !AT.iso;
-        if (AT.viewer) AT.viewer.isolate(AT.iso);
-        paintM3(v);
-      });
-      on(v, '[data-act="m3-step"]', 'click', function (e) {
-        var sc = window.M3D ? M3D.scene(AT.scene) : null;
-        if (!sc) return;
-        var d = +e.currentTarget.dataset.d;
-        var n = sc.parts.length;
-        AT.sel = AT.sel < 0 ? (d > 0 ? 0 : n - 1) : (AT.sel + d + n) % n;
-        if (AT.viewer) AT.viewer.select(AT.sel);
-        paintM3(v);
-      });
-      mountM3(v);
-    }
-  }
-
-  function imgBlock() {
-    var list = IMAGES.filter(function (im) { return AT.chapter === 'all' || im.chapter === AT.chapter; });
-    return chipsHTML(AT.chapter, chaptersOf(IMAGES))
-      + (list.length
-        ? '<div class="atlas-grid">' + list.map(function (im) {
-          var idx = IMAGES.indexOf(im);
-          return '<button class="atlas-card" data-img="' + idx + '">'
-            + '<div class="atlas-thumb' + (im.type === 'svg' || /\.svg$/i.test(im.file) ? ' svg' : '') + '">'
-            + '<img src="assets/img/' + E(im.file) + '" alt="' + E(im.title) + '" loading="lazy"></div>'
-            + '<div class="atlas-cap"><b>' + E(im.title) + '</b><span>' + E(chName(im.chapter)) + '</span></div>'
-            + '</button>';
-        }).join('') + '</div>'
-        : '<div class="card empty"><b>还没有图片</b>素材准备中</div>');
-  }
-
-  function modelBlock() {
-    var scenes = (window.M3D && window.M3D.scenes) ? window.M3D.scenes() : [];
-    var hasData = !!(window.ANAT && window.ANAT.m3d);
-    if (!scenes.length || !hasData) {
-      return '<div class="m3-chips" id="m3scene"><span class="chip on">泌尿系统</span></div>'
-        + '<div class="m3-stage" id="m3stage"><span class="m3-hint">正在载入 3D 模型…</span></div>'
-        + '<div class="m3-info" id="m3info"></div>';
-    }
-    var sc = M3D.scene(AT.scene) || scenes[0];
-    return '<div class="m3-chips">' + scenes.map(function (s) {
-      return '<button class="chip' + (s.id === sc.id ? ' on' : '') + '" data-scene="' + s.id + '">' + E(s.name) + '</button>';
-    }).join('') + '</div>'
-      + '<div class="m3-stage" id="m3stage"><span class="m3-hint">拖动旋转 · 双指缩放 · 点结构看名字</span></div>'
-      + '<div class="m3-note">简化模型：用来记<b>位置和相邻关系</b>，形态细节以教材图谱为准</div>'
-      + '<div class="m3-tools">'
-      + '<button data-act="m3-reset">复位</button>'
-      + '<button data-act="m3-iso" class="' + (AT.iso ? 'on' : '') + '">只看选中</button>'
-      + '<button data-act="m3-step" data-d="-1">上一个</button>'
-      + '<button data-act="m3-step" data-d="1">下一个</button>'
-      + '</div>'
-      + '<div class="m3-parts">' + sc.parts.map(function (p, i) {
-        return '<button class="m3-part' + (i === AT.sel ? ' on' : '') + '" data-part="' + i + '">' + E(p.n) + '</button>';
-      }).join('') + '</div>'
-      + '<div class="m3-info" id="m3info"></div>';
-  }
-
-  function mountM3(v) {
-    var stage = $('#m3stage', v);
-    if (!stage) return;
-    loadM3(function () {
-      if (MOD.err || !window.M3D || !M3D.scenes().length) {
-        stage.innerHTML = '<span class="m3-hint">3D 模型没加载上（离线缓存里可能缺 m3d.js），刷新试试</span>';
-        return;
-      }
-      if (!scenesRendered(v)) { viewAtlas(v); return; }
-      var sc = M3D.scene(AT.scene);
-      if (!sc) return;
-      if (AT.viewer) { try { AT.viewer.destroy(); } catch (e) { } AT.viewer = null; }
-      AT.viewer = M3D.create(stage, {});
-      AT.viewer.load(sc, function (i) { AT.sel = i; paintM3(v); });
-      var hint = $('.m3-hint', stage);
-      if (hint && AT.viewer.parts.length) hint.parentNode.removeChild(hint);
-      if (AT.sel >= 0 && AT.sel < sc.parts.length) AT.viewer.select(AT.sel);
-      setTimeout(function () { if (AT.viewer) AT.viewer.resize(); }, 60);
-      paintM3(v);
-    });
-  }
-
-  function scenesRendered(v) { return !!$('[data-scene]', v); }
-
-  function paintM3(v) {
-    var box = $('#m3info', v);
-    if (!box) return;
-    $$('[data-part]', v).forEach(function (b) {
-      b.classList.toggle('on', +b.dataset.part === AT.sel);
-    });
-    var iso = $('[data-act="m3-iso"]', v);
-    if (iso) iso.classList.toggle('on', AT.iso);
-    var sc = M3D && M3D.scene ? M3D.scene(AT.scene) : null;
-    if (!sc || AT.sel < 0 || !sc.parts[AT.sel]) {
-      box.innerHTML = '<div class="m3-tip">' + E(sc ? sc.note : '') + '<br>'
-        + '<span class="tiny muted">点模型上的结构，或点下面的名字</span></div>';
-      return;
-    }
-    var p = sc.parts[AT.sel];
-    var r = relTo(p.n);
-    box.innerHTML = '<div class="m3-name">' + E(p.n) + '</div>'
-      + '<div class="m3-sub">' + E(sc.name) + ' · 第 ' + (AT.sel + 1) + ' / ' + sc.parts.length + ' 个结构</div>'
-      + ((r.terms.length || r.qa.length || r.imgs.length)
-        ? '<div class="m3-rel">'
-        + r.terms.map(function (t) {
-          return '<button class="rel" data-goto-term="' + t.id + '">' + E(t.term) + '</button>';
-        }).join('')
-        + r.qa.map(function (q) {
-          return '<button class="rel" data-goto-qa="' + q.id + '">' + E(q.q.slice(0, 16)) + '</button>';
-        }).join('')
-        + r.imgs.map(function (i) {
-          return '<button class="rel rel-img" data-open-img="' + i + '">图：' + E(IMAGES[i].title.slice(0, 8)) + '</button>';
-        }).join('')
-        + '</div>'
-        : '<div class="tiny muted">这个结构暂时没有对应的名词解释</div>');
-    on(v, '[data-goto-term]', 'click', function (e) { openRelTerm(e.currentTarget.dataset.gotoTerm); });
-    on(v, '[data-goto-qa]', 'click', function (e) { openRelTerm(e.currentTarget.dataset.gotoQa); });
-    on(v, '[data-open-img]', 'click', function (e) { openViewer(+e.currentTarget.dataset.openImg); });
-  }
-
-  /* 从图解跳到名词 / 问答 */
-  /* 弹窗里的 3D 模型（背诵卡 / 图解都能用） */
-  function openScene(id, name) {
-    var m = $('#modal');
-    m.innerHTML = '<div class="viewer">'
-      + '<div class="viewer-bar"><b>3D 模型</b>'
-      + '<button class="icon-btn" style="color:#e8e2d6" data-close aria-label="关闭">'
-      + '<svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'
-      + '<div class="m3-stage" id="m3modal"><span class="m3-hint">正在载入模型…</span></div>'
-      + '<div class="m3-info" id="m3minfo" style="padding:12px 16px;min-height:64px"></div>'
-      + '</div>';
-    document.body.style.overflow = 'hidden';
-    m.classList.add('on');
-    $('[data-close]', m).addEventListener('click', closeViewer);
-    var stage = $('#m3modal', m), info = $('#m3minfo', m);
-    var lite = null;
-    loadM3(function () {
-      if (!window.M3D || !M3D.scenes().length) {
-        stage.innerHTML = '<span class="m3-hint">模型没加载上，检查 assets/js/data/m3d.js</span>';
-        return;
-      }
-      var sc = M3D.scene(id) || M3D.scenes()[0];
-      lite = M3D.create(stage, {});
-      lite.load(sc, function (i) {
-        if (i < 0) { info.innerHTML = '<div class="m3-tip">' + E(sc.note || '') + '</div>'; return; }
-        var p = sc.parts[i], r = relTo(p.n);
-        info.innerHTML = '<div class="m3-name" style="color:#f0eadd">' + E(p.n) + '</div>'
-          + '<div class="m3-sub" style="color:#8d8579">' + E(sc.name) + ' · ' + (i + 1) + '/' + sc.parts.length + '</div>'
-          + (r.terms.length ? '<div class="m3-rel">' + r.terms.map(function (t) {
-            return '<button class="rel" data-goto-term="' + t.id + '">' + E(t.term) + '</button>';
-          }).join('') + '</div>' : '');
-        on(info, '[data-goto-term]', 'click', function (e) { openRelTerm(e.currentTarget.dataset.gotoTerm); });
-      });
-      var hint = $('.m3-hint', stage);
-      if (hint && lite.parts.length) hint.parentNode.removeChild(hint);
-      /* 尽量自动选中与知识点同名的结构 */
-      if (name) {
-        var best = -1;
-        sc.parts.forEach(function (p, k) {
-          if (p.n === name) best = k;
-          else if (best < 0 && (name.indexOf(p.n) >= 0 || p.n.indexOf(name) >= 0)) best = k;
-        });
-        if (best >= 0) lite.select(best);
-      }
-      setTimeout(function () { lite.resize(); }, 60);
-      m._viewer = lite;
-    });
-  }
-
-  /* 卡片里的内嵌 3D：直接拖动，不用点开 */
-  var INLINE = { viewer: null };
-  function mountInline(host) {
-    var box = $('.vis3d', host);
-    if (!box) return;
-    if (INLINE.viewer) { try { INLINE.viewer.destroy(); } catch (e) { } INLINE.viewer = null; }
-    var id = box.dataset.v3d, nm = box.dataset.vn || '';
-    var stage = document.createElement('div');
-    stage.className = 'm3-stage m3-stage-sm';
-    stage.innerHTML = '<span class="m3-hint">载入模型…</span>';
-    box.appendChild(stage);
-    var tag = document.createElement('div');
-    tag.className = 'vis3d-tag';
-    tag.textContent = '拖动旋转 · 点结构看名字';
-    box.appendChild(tag);
-    loadM3(function () {
-      if (!window.M3D || !M3D.scenes().length) { stage.innerHTML = '<span class="m3-hint">模型没加载上</span>'; return; }
-      var sc = M3D.scene(id);
-      if (!sc) { stage.innerHTML = '<span class="m3-hint">这个场景没有模型</span>'; return; }
-      var vw = M3D.create(stage, {});
-      INLINE.viewer = vw;
-      vw.load(sc, function (i) {
-        if (i < 0) { tag.textContent = '拖动旋转 · 点结构看名字'; return; }
-        var p = sc.parts[i], r = relTo(p.n);
-        tag.innerHTML = '<b>' + E(p.n) + '</b>' + (r.terms.length ? ' · ' + E(r.terms[0].term) : '');
-      });
-      var hint = $('.m3-hint', stage);
-      if (hint && vw.parts.length) hint.parentNode.removeChild(hint);
-      if (nm) {
-        var best = -1;
-        sc.parts.forEach(function (p, k) {
-          if (p.n === nm) best = k;
-          else if (best < 0 && (nm.indexOf(p.n) >= 0 || p.n.indexOf(nm) >= 0)) best = k;
-        });
-        if (best >= 0) vw.select(best);
-      }
-      setTimeout(function () { vw.resize(); }, 60);
-    });
-  }
-
-  function openRelTerm(id) {
-    var t = TERMS.filter(function (x) { return x.id === id; })[0];
-    var q = QA.filter(function (x) { return x.id === id; })[0];
-    var title = t ? t.term : q ? q.q : '';
-    var body = t ? t.def : (q ? q.a : '');
-    var m = $('#modal');
-    m.innerHTML = '<div class="viewer"><div class="viewer-bar"><b>' + E(title) + '</b>'
-      + '<button class="icon-btn" style="color:#e8e2d6" data-close aria-label="关闭">'
-      + '<svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'
-      + '<div class="viewer-foot" style="padding:16px 18px"><div style="line-height:1.85">' + E(body) + '</div></div></div>';
-    document.body.style.overflow = 'hidden';
-    $('[data-close]', m).addEventListener('click', closeViewer);
-  }
-
-  function openViewer(idx) {
-    var im = IMAGES[idx];
-    if (!im) return;
-    var labels = (im.labels || []).map(function (l, i) {
-      return '<button class="hotspot" style="left:' + (l.x * 100) + '%;top:' + (l.y * 100) + '%" title="' + E(l.t) + '">'
-        + (i + 1) + '<span>' + E(l.t) + '</span></button>';
-    }).join('');
-    var m = $('#modal');
-    m.innerHTML = '<div class="viewer">'
-      + '<div class="viewer-bar"><b>' + E(im.title) + '</b>'
-      + '<button class="icon-btn" style="color:#e8e2d6" data-close aria-label="关闭">'
-      + '<svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'
-      + '<div class="viewer-body"><div class="viewer-stage">'
-      + '<img src="assets/img/' + E(im.file) + '" alt="' + E(im.title) + '">' + labels
-      + '</div></div>'
-      + '<div class="viewer-foot">'
-      + '<div style="margin-bottom:6px;color:#9aa1a8;font-family:var(--mono);font-size:10px;letter-spacing:.16em">'
-      + E(chName(im.chapter)) + (im.type === 'svg' ? ' · 示意图' : ' · 解剖图') + '</div>'
-      + '<div>' + E(im.desc || '') + '</div>'
-      + (im.credit ? '<div class="tiny" style="margin-top:8px;color:#7d858c">' + E(im.credit) + '</div>' : '')
-      + '</div></div>';
-    document.body.style.overflow = 'hidden';
-    $('[data-close]', m).addEventListener('click', closeViewer);
-    $('.viewer-body', m).addEventListener('click', function (e) {
-      if (e.target.tagName === 'IMG') e.target.style.maxHeight = e.target.style.maxHeight === 'none' ? '' : 'none';
-    });
-  }
-  function closeViewer() {
-    var m = $('#modal');
-    if (m._viewer) { try { m._viewer.destroy(); } catch (e) { } m._viewer = null; }
-    m.innerHTML = '';
-    m.classList.remove('on');
-    document.body.style.overflow = '';
-  }
-
-  /* ================= 速查 ================= */
-  var RF = { type: 'term', q: '', chapter: 'all', open: {} };
-  function viewRef(v) {
-    var pool = RF.type === 'vocab' ? VOCAB : RF.type === 'qa' ? QA : TERMS;
-    v.innerHTML = '<section class="sec" style="margin-top:6px">'
-      + '<div class="sec-hd"><h2 class="sec-title">速查</h2><span class="sec-more" id="rf-count"></span></div>'
-      + '<div class="search">' + ICON.ref + '<input id="rf-q" type="search" placeholder="搜名词、释义、英文……" value="' + E(RF.q) + '"></div>'
-      + segHTML([['term', '名词解释'], ['qa', '问答题'], ['vocab', '中英术语']], RF.type)
-      + chipsHTML(RF.chapter, chaptersOf(pool))
-      + '<div class="card pad" id="rf-list" style="padding:4px 14px"></div>'
-      + '</section>';
-    var input = $('#rf-q', v);
-    input.addEventListener('input', function () { RF.q = input.value; renderRefList(v); });
-    on(v, '[data-mode]', 'click', function (e) { RF.type = e.currentTarget.dataset.mode; RF.open = {}; viewRef(v); });
-    on(v, '[data-ch]', 'click', function (e) { RF.chapter = e.currentTarget.dataset.ch; viewRef(v); });
-    renderRefList(v);
-  }
-  function refNote(k) {
-    var n = S.notes[k];
-    if (!n) return '';
-    return '<div style="margin-top:8px;padding:7px 9px;border-left:2px solid var(--cy);background:rgba(42,212,245,.07);font-size:13px;color:#bcd8ea">'
-      + E(n) + '</div>';
-  }
-  function renderRefList(v) {
-    var host = $('#rf-list', v);
-    var q = norm(RF.q);
-    var ch = RF.chapter;
-    var html = '', n = 0;
-    if (RF.type === 'vocab') {
-      var vs = VOCAB.filter(function (x) {
-        return (ch === 'all' || x.chapter === ch) && (!q || norm(x.en + x.zh).indexOf(q) >= 0);
-      });
-      n = vs.length;
-      html = vs.map(function (x) {
-        return '<div class="ref-item"><div class="ref-q" style="padding:9px 4px"><span class="ref-term"><b>' + E(x.zh) + '</b><i>' + E(x.en) + '</i></span></div></div>';
-      }).join('');
-    } else if (RF.type === 'qa') {
-      var qs = QA.filter(function (x) {
-        return (ch === 'all' || x.chapter === ch) && (!q || norm(x.q + x.a).indexOf(q) >= 0);
-      });
-      n = qs.length;
-      html = qs.map(function (x) {
-        var open = !!RF.open[x.id];
-        return '<div class="ref-item"><button class="ref-q" data-open="' + E(x.id) + '">'
-          + '<span class="ref-dot"></span><span class="grow">' + E(x.q) + '</span>'
-          + (x.star ? '<span class="star" style="flex:none">' + '★'.repeat(Math.min(3, x.star)) + '</span>' : '') + '</button>'
-          + (open ? '<div class="ref-a">' + E(x.a).replace(/\n/g, '<br>') + refNote('q:' + x.id) + '<div class="tiny muted" style="margin-top:6px">' + E(chName(x.chapter)) + '</div></div>' : '')
-          + '</div>';
-      }).join('');
-    } else {
-      var ts = TERMS.filter(function (x) {
-        return (ch === 'all' || x.chapter === ch) && (!q || norm(x.term + x.def + (x.en || '')).indexOf(q) >= 0);
-      });
-      n = ts.length;
-      html = ts.map(function (x) {
-        var open = !!RF.open[x.id];
-        return '<div class="ref-item"><button class="ref-q" data-open="' + E(x.id) + '">'
-          + '<span class="ref-dot"></span><span class="grow"><b style="font-family:var(--serif);font-size:14.5px">' + E(x.term) + '</b>'
-          + (x.en ? '<span class="tiny muted" style="margin-left:6px">' + E(x.en) + '</span>' : '') + '</span></button>'
-          + (open ? '<div class="ref-a">' + E(x.def) + refNote('t:' + x.id) + '</div>' : '')
-          + '</div>';
-      }).join('');
-    }
-    host.innerHTML = html || '<div class="empty"><b>没有匹配的条目</b>换个关键词试试</div>';
-    var c = $('#rf-count', v); if (c) c.textContent = n + ' 条';
-    on(host, '[data-open]', 'click', function (e) {
-      var id = e.currentTarget.dataset.open;
-      RF.open[id] = !RF.open[id];
-      renderRefList(v);
-    });
-  }
-
-  /* ================= 意见反馈 ================= */
-  var FB_CATS = ['内容有错', '题目有问题', '功能建议', '其他'];
-  var FB_REPO = 'https://github.com/zhuiming2333/anatomy-nursing/issues/new';
-
-  function uaShort() {
-    var u = navigator.userAgent || '';
-    var name = /Edg\//.test(u) ? 'Edge' : /Firefox\//.test(u) ? 'Firefox'
-      : /Chrome\//.test(u) ? 'Chrome' : /Safari\//.test(u) ? 'Safari' : '浏览器';
-    var m = u.match(/Edg\/([\d.]+)/) || u.match(/Firefox\/([\d.]+)/)
-      || u.match(/Chrome\/([\d.]+)/) || u.match(/Version\/([\d.]+)/);
-    return name + (m ? ' ' + m[1].split('.')[0] : '');
-  }
-  function fbChapterName() {
-    var id = AT.chapter, name = '';
-    CH.forEach(function (c) { if (c.id === id) name = (c.name || c.title || c.id); });
-    return name;
-  }
-  function fbContext() {
-    var d = new Date(), pad = function (n) { return (n < 10 ? '0' : '') + n; };
-    return [
-      '页面：' + (location.hash || '#/home'),
-      '章节：' + (fbChapterName() || '未指定'),
-      '屏幕：' + window.innerWidth + '×' + window.innerHeight,
-      '版本：' + (META.version || '1.0'),
-      '时间：' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()),
-      '设备：' + uaShort() + ' · ' + (navigator.platform || '未知')
-    ].join('\n');
-  }
-  function fbBuild() {
-    var t = ($('#fb-text') || {}).value || '';
-    var c = ($('#fb-contact') || {}).value || '';
-    var on = $('#fb-ctx') && $('#fb-ctx').checked;
-    return { text: t.trim(), contact: c.trim(), ctx: on ? fbContext() : '' };
-  }
-  function fbMessage(o) {
-    var out = o.text;
-    if (o.contact) out += '\n\n' + '联系方式：' + o.contact;
-    if (o.ctx) out += '\n\n' + '—— 页面信息 ——\n' + o.ctx;
     return out;
   }
-  function fbSubmit(kind) {
-    var cat = (document.querySelector('.fb-cat.on') || {}).dataset || { cat: FB_CATS[0] };
-    var o = fbBuild();
-    if (o.text.length < 4) { toast('写一句具体的话吧，比如哪个词不对'); return; }
-    var body = '### 反馈内容\n' + o.text
-      + (o.contact ? '\n\n### 联系方式\n' + o.contact : '')
-      + (o.ctx ? '\n\n### 页面信息\n' + o.ctx : '');
-    if (kind === 'gh') {
-      var title = '[反馈] ' + cat.cat + '：' + o.text.replace(/\s+/g, ' ').slice(0, 26);
-      window.open(FB_REPO + '?title=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(body), '_blank');
-      toast('已打开 GitHub，确认后提交就行');
-    } else {
-      var msg = fbMessage(o);
-      copyText(msg, function (ok) { toast(ok ? '已复制，发我微信就行' : '复制失败，长按手动选'); });
+  function chapterStats(ch) {
+    var slides = slidesOf(ch), done = 0;
+    slides.forEach(function (pg) { if (S.slides[ch.id + '#' + pg.n]) done++; });
+    var total = slides.length;
+    return { total: total, done: done, pct: total ? Math.round(done / total * 100) : 0 };
+  }
+  function ptCount(ch, lv) { return CH_POINTS[ch.id].filter(function (pt) { return pt.lv === lv; }).length; }
+  function overallProgress() {
+    var ms = 0, mp = 0;
+    CH.forEach(function (ch) { ms += chapterStats(ch).done; });
+    POINTS.forEach(function (pt) { if (S.points[pt.id]) mp++; });
+    return { masteredSlides: ms, masteredPoints: mp, pct: STATS.slides ? Math.round(ms / STATS.slides * 100) : 0 };
+  }
+  function bookmarkCount() { return POINTS.filter(function (pt) { return S.bookmarks[pt.id]; }).length; }
+  function titleOf(ch, pg) {
+    var t = (pg && pg.t) || '';
+    if (!t || /@|^\d{4}[.\/-]\d/.test(t) || t.length > 34) return ch.name + ' · P' + pg.n;
+    return t;
+  }
+  function legacyName(id) { var arr = A.chapters || []; for (var i = 0; i < arr.length; i++) if (arr[i].id === id) return arr[i].name; return id || '其他'; }
+  function bankTotalAll() { return (A.mcq || []).length + (A.fill || []).length + (A.qa || []).length + (A.terms || []).length; }
+
+  var CH_POINTS = {}, POINTS = [], POINT_BY_ID = {}, QITEMS = [];
+  var STATS = { chapters: CH.length, pages: 0, slides: 0, core: 0, key: 0 };
+  CH.forEach(function (ch) {
+    CH_POINTS[ch.id] = [];
+    (ch.pages || []).forEach(function (pg) {
+      STATS.pages++;
+      if (pg.p && pg.p.length) STATS.slides++;
+      (pg.p || []).forEach(function (para, pi) {
+        var hasCore = paraHas(para, 'core'), hasKey = paraHas(para, 'key');
+        if (hasCore || hasKey) {
+          var pt = {
+            id: ch.id + '@' + pg.n + '@' + pi, ch: ch.id, chName: ch.name, page: pg.n,
+            title: titleOf(ch, pg), para: pi, lv: hasCore ? 'core' : 'key',
+            runs: para.runs || [], text: paraText(para)
+          };
+          CH_POINTS[ch.id].push(pt); POINTS.push(pt); POINT_BY_ID[pt.id] = pt;
+          if (hasCore) STATS.core++; else STATS.key++;
+        }
+        /* 挖空题：合并相邻同色 run，保留位置并去掉答案两侧标点 */
+        var merge = [];
+        (para.runs || []).forEach(function (r) {
+          if (!r.t) return;
+          var lv = r.lv === 'core' ? 'core' : (r.lv === 'key' ? 'key' : 'normal');
+          var last = merge[merge.length - 1];
+          if (last && last.lv === lv) last.t += r.t; else merge.push({ t: r.t, lv: lv });
+        });
+        var plain = '', segs = [];
+        merge.forEach(function (m) {
+          if (m.lv === 'normal') plain += m.t;
+          else { var s = plain.length; plain += m.t; segs.push({ start: s, end: plain.length, lv: m.lv, raw: m.t }); }
+        });
+        segs.forEach(function (sg) {
+          var raw = sg.raw, pre = '', post = '', a = raw;
+          while (a && /^[\s，。；：、,.;:!?！？（）()【】\[\]“”"'《》]/.test(a)) { pre += a[0]; a = a.slice(1); }
+          while (a && /[\s，。；：、,.;:!?！？（）()【】\[\]“”"'《》]$/.test(a)) { post = a[a.length - 1] + post; a = a.slice(0, -1); }
+          if (!a || a.length > 40 || !/[A-Za-z0-9\u4e00-\u9fa5]/.test(a)) return;
+          var before = plain.slice(0, sg.start) + pre;
+          var after = post + plain.slice(sg.end);
+          if (before.length > 110) before = '…' + before.slice(-110);
+          if (after.length > 90) after = after.slice(0, 90) + '…';
+          QITEMS.push({
+            id: ch.id + '|' + pg.n + '|' + pi + '|' + sg.start + '|' + a, ch: ch.id, chName: ch.name,
+            page: pg.n, title: titleOf(ch, pg), para: pi, lv: sg.lv, answer: a,
+            before: before, after: after, text: plain, runs: para.runs || []
+          });
+        });
+      });
+    });
+  });
+
+  /* ---------------- sound (WebAudio synth) ---------------- */
+  var actx = null;
+  function audio() {
+    if (!S.sound) return null;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!actx) actx = new AC();
+      if (actx.state === 'suspended') actx.resume();
+      return actx;
+    } catch (e) { return null; }
+  }
+  function beep(freq, start, dur, type, vol, slideTo) {
+    var ctx = audio(); if (!ctx) return;
+    try {
+      var t0 = ctx.currentTime + start;
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(freq, t0);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol || 0.05, t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t0); o.stop(t0 + dur + 0.04);
+    } catch (e) { /* ignore */ }
+  }
+  function sfx(kind) {
+    if (!S.sound) return;
+    if (kind === 'click') beep(520, 0, 0.045, 'sine', 0.032);
+    else if (kind === 'flip') beep(330, 0, 0.08, 'triangle', 0.04, 220);
+    else if (kind === 'soft') beep(620, 0, 0.05, 'sine', 0.025);
+    else if (kind === 'toggle') beep(440, 0, 0.06, 'triangle', 0.04, 660);
+    else if (kind === 'reveal') beep(780, 0, 0.09, 'sine', 0.045, 1040);
+    else if (kind === 'correct') { beep(660, 0, 0.1, 'sine', 0.055); beep(880, 0.09, 0.16, 'sine', 0.05); }
+    else if (kind === 'wrong') beep(190, 0, 0.16, 'sawtooth', 0.032, 120);
+    else if (kind === 'complete') [523, 659, 784, 1047].forEach(function (f, i) { beep(f, i * 0.11, 0.22, 'sine', 0.05); });
+  }
+
+  /* ---------------- speech ---------------- */
+  var speakingBtn = null;
+  function stopSpeak() {
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+    if (speakingBtn) {
+      speakingBtn.classList.remove('on');
+      var old = speakingBtn.getAttribute('data-label');
+      if (old) speakingBtn.innerHTML = old;
+      speakingBtn = null;
     }
-    S.fb = (S.fb || []).slice(0, 4);
-    S.fb.unshift({ t: o.text.slice(0, 80), cat: cat.cat, ts: Date.now() });
-    save();
-    paintRecent();
   }
-  function paintRecent() {
-    var box = $('#fb-recent');
-    if (!box) return;
-    var list = S.fb || [];
-    box.innerHTML = list.length
-      ? '<div class="fb-recent-tip">我之前提过的</div>' + list.map(function (r) {
-          var d = new Date(r.ts), md = (d.getMonth() + 1) + '月' + d.getDate() + '日';
-          return '<div class="fb-item"><b>' + E(r.cat) + '</b><span>' + E(r.t) + '</span><em>' + md + '</em></div>';
-        }).join('')
-      : '';
+  function toggleSpeak(btn, text) {
+    if (!('speechSynthesis' in window)) { toast('当前浏览器不支持朗读'); return; }
+    if (speakingBtn === btn) { stopSpeak(); return; }
+    stopSpeak();
+    if (!S.speech) { toast('朗读已关闭，可在设置里打开'); return; }
+    if (!text) { toast('没有可朗读的内容'); return; }
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = 'zh-CN'; u.rate = Math.max(0.6, Math.min(1.6, S.ttsRate || 1)); u.pitch = 1;
+    if (!btn.getAttribute('data-label')) btn.setAttribute('data-label', btn.innerHTML);
+    btn.classList.add('on'); btn.innerHTML = icon('stop', 15) + '停止';
+    speakingBtn = btn;
+    var done = function () {
+      if (speakingBtn === btn) {
+        btn.classList.remove('on');
+        var l = btn.getAttribute('data-label'); if (l) btn.innerHTML = l;
+        speakingBtn = null;
+      }
+    };
+    u.onend = done; u.onerror = done;
+    try { window.speechSynthesis.speak(u); } catch (e) { done(); toast('朗读启动失败'); }
   }
-  function copyText(str, cb) {
-    if (navigator.clipboard && window.isSecureContext) {
-      navigator.clipboard.writeText(str).then(function () { cb(true); }, function () { cb(false); });
+
+  /* ---------------- modal / toast / confetti ---------------- */
+  var lastFocus = null, modalOnClose = null, pendingConfirm = null, toastTimer = null;
+  function openModal(inner, opts) {
+    opts = opts || {};
+    var m = $('#modal');
+    lastFocus = document.activeElement;
+    m.innerHTML = '<div class="modal-backdrop" data-action="close-modal"></div>' + inner;
+    m.classList.add('open'); m.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('modal-open');
+    modalOnClose = opts.onClose || null;
+    var f = m.querySelector('.modal-close') || m.querySelector('button,a');
+    if (f) { try { f.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+  }
+  function closeModal() {
+    var m = $('#modal');
+    if (!m.classList.contains('open')) return;
+    m.classList.remove('open'); m.setAttribute('aria-hidden', 'true'); m.innerHTML = '';
+    document.body.classList.remove('modal-open');
+    if (modalOnClose) { var cb = modalOnClose; modalOnClose = null; cb(); }
+    if (lastFocus && lastFocus.focus) { try { lastFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+  }
+  function openConfirm(title, text, label, fn) {
+    pendingConfirm = fn;
+    openModal('<div class="modal-card small"><button class="icon-btn modal-close" data-action="close-modal" aria-label="关闭">' + icon('x', 16) + '</button><div class="confirm-title">' + esc(title) + '</div><div class="confirm-text">' + esc(text) + '</div><div class="confirm-actions"><button class="btn btn-ghost btn-sm" data-action="close-modal">取消</button><button class="btn btn-danger btn-sm" data-action="confirm-yes">' + esc(label) + '</button></div></div>', { onClose: function () { pendingConfirm = null; } });
+  }
+  function toast(msg) {
+    var t = $('#toast'); if (!t) return;
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2100);
+  }
+  function confetti(count) {
+    if (!S.motion || reducedMotion) return;
+    var box = $('#confetti'); if (!box) return;
+    var colors = ['#C23A2E', '#2C7A5B', '#B07A1E', '#2E5D9F', '#E9A23B', '#F4EFE6'];
+    var out = '';
+    for (var i = 0; i < (count || 36); i++) {
+      var left = Math.random() * 100, delay = Math.random() * 0.35, dur = 1.6 + Math.random() * 1.5;
+      var dx = (Math.random() * 2 - 1) * 180, rot = 360 + Math.random() * 720, size = 5 + Math.random() * 6;
+      out += '<i style="left:' + left.toFixed(1) + '%;background:' + colors[i % colors.length] + ';width:' + size.toFixed(1) + 'px;height:' + (size * 1.6).toFixed(1) + 'px;animation-delay:' + delay.toFixed(2) + 's;animation-duration:' + dur.toFixed(2) + 's;--dx:' + dx.toFixed(0) + 'px;--rot:' + rot.toFixed(0) + 'deg"></i>';
+    }
+    box.innerHTML = out;
+    clearTimeout(box._t);
+    box._t = setTimeout(function () { box.innerHTML = ''; }, 3400);
+  }
+  function openMoreSheet() {
+    openModal('<div class="modal-card sheet"><button class="icon-btn modal-close" data-action="close-modal" aria-label="关闭">' + icon('x', 16) + '</button><div class="sheet-title">更多</div><a class="sheet-item" href="#/bank">' + icon('bank', 18) + '题库<small>选择 · 填空 · 问答 · 名词</small></a><a class="sheet-item" href="#/atlas">' + icon('atlas', 18) + '图谱<small>解剖图与 3D 模型</small></a><a class="sheet-item" href="#/settings">' + icon('settings', 18) + '设置<small>偏好 · 进度 · 导出</small></a></div>');
+  }
+  function openLightbox(i) {
+    var im = IMAGES[i]; if (!im) return;
+    openModal('<div class="modal-card"><button class="icon-btn modal-close" data-action="close-modal" aria-label="关闭">' + icon('x', 16) + '</button><img class="lightbox-img" src="assets/img/' + esc(im.file) + '" alt="' + esc(im.title) + '"><div class="lightbox-cap"><b>' + esc(im.title) + '</b>' + esc(im.desc || '') + (im.credit ? '<small>来源：' + esc(im.credit) + '</small>' : '') + '</div></div>');
+  }
+
+  /* ---------------- reveal on scroll ---------------- */
+  var revealIO = null;
+  function initReveal() {
+    if (revealIO) { revealIO.disconnect(); revealIO = null; }
+    var els = $$('.reveal');
+    if (!S.motion || reducedMotion || !('IntersectionObserver' in window)) {
+      els.forEach(function (el) { el.classList.add('in'); });
       return;
     }
-    var ta = document.createElement('textarea');
-    ta.value = str; ta.style.position = 'fixed'; ta.style.opacity = '0';
-    document.body.appendChild(ta); ta.select();
-    var ok = false;
-    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
-    ta.remove(); cb(ok);
+    revealIO = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) { en.target.classList.add('in'); revealIO.unobserve(en.target); }
+      });
+    }, { rootMargin: '0px 0px -6% 0px', threshold: 0.03 });
+    els.forEach(function (el) { if (!el.classList.contains('in')) revealIO.observe(el); });
   }
-  function viewFeedback(v) {
-    var th = document.querySelector('.tour-hint'); if (th) th.remove();
-    v.innerHTML = '<div class="card fb-card">'
-      + '<div class="learn-hd"><h2 class="home-h1">意见反馈</h2>'
-      + '<p class="muted">哪个名词解释写错了、哪道题答案不对、想加什么功能——都写在这里。</p></div>'
-      + '<div class="fb-cats">' + FB_CATS.map(function (c, i) {
-          return '<button class="fb-cat' + (i === 0 ? ' on' : '') + '" data-cat="' + E(c) + '">' + E(c) + '</button>';
-        }).join('') + '</div>'
-      + '<textarea class="fb-text" id="fb-text" rows="5" placeholder="写清楚在哪一页、哪一条，比如：名词解释「肾门」写成了肾蒂"></textarea>'
-      + '<input class="fb-contact" id="fb-contact" placeholder="怎么联系你（可选，微信号就行）">'
-      + '<label class="fb-ctx-lab"><input type="checkbox" id="fb-ctx" checked><span>附上当前页面信息，方便定位</span></label>'
-      + '<pre class="fb-ctx" id="fb-ctx-box">' + E(fbContext()) + '</pre>'
-      + '<div class="fb-acts"><button class="btn btn-primary" id="fb-send">发到 GitHub</button>'
-      + '<button class="btn" id="fb-copy">复制内容</button></div>'
-      + '<p class="tiny muted fb-note">GitHub 要登录账号。没有的话点「复制内容」，粘贴到微信发我一样能看到。内容只存在你手机里，不会自动上传。</p>'
-      + '<div class="fb-recent" id="fb-recent"></div>'
+
+  /* ---------------- 3D lazily loaded viewer ---------------- */
+  var AT = { tab: 'images', sceneId: '' };
+  var m3State = { viewer: null, host: null, scene: null, selected: -1, isolated: false };
+  var m3Ready = false, m3Loading = false;
+  function loadScript(src) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = src;
+      s.onload = function () { resolve(); };
+      s.onerror = function () { reject(new Error('加载失败：' + src)); };
+      document.head.appendChild(s);
+    });
+  }
+  function teardown3d() {
+    if (m3State.viewer) { try { m3State.viewer.destroy(); } catch (e) { /* ignore */ } }
+    m3State.viewer = null; m3State.host = null; m3State.scene = null; m3State.selected = -1; m3State.isolated = false;
+  }
+  function ensureM3(force) {
+    if (window.M3D && window.ANAT && window.ANAT.m3d && window.THREE) { m3Ready = true; initM3(); return; }
+    if (m3Loading && !force) return;
+    m3Loading = true;
+    var hint = $('#m3hint'); if (hint) hint.textContent = '正在准备 3D 模型…';
+    loadScript('assets/vendor/three.min.js?v=21')
+      .then(function () { return loadScript('assets/js/viewer3d.js?v=21'); })
+      .then(function () { return loadScript('assets/js/data/m3d.js?v=21'); })
+      .then(function () { m3Ready = true; m3Loading = false; initM3(); })
+      .catch(function (err) {
+        m3Loading = false;
+        var h = $('#m3hint');
+        if (h) h.innerHTML = '3D 模型加载失败：' + esc(err && err.message ? err.message : '网络错误') + '<br><button class="btn btn-ghost btn-sm" data-action="m3-retry" style="margin-top:8px;pointer-events:auto">重试</button>';
+      });
+  }
+  function initM3() {
+    if (currentRoute.name !== 'atlas' || AT.tab !== '3d') return;
+    var host = $('#m3stage'); if (!host || !window.M3D) return;
+    if (m3State.viewer && m3State.host !== host) teardown3d();
+    var scenes = window.M3D.scenes();
+    if (!scenes.length) { var h = $('#m3hint'); if (h) h.textContent = '没有可用的 3D 模型。'; return; }
+    var sid = AT.sceneId;
+    var ok = scenes.some(function (s) { return s.id === sid; });
+    if (!ok) sid = scenes[0].id;
+    var chips = $('#m3chips');
+    if (chips) chips.innerHTML = scenes.map(function (s) { return '<button class="chip' + (s.id === sid ? ' on' : '') + '" data-action="m3-scene" data-id="' + s.id + '">' + esc(s.name) + '</button>'; }).join('');
+    if (m3State.viewer && AT.sceneId === sid && m3State.host === host) return;
+    loadM3Scene(sid);
+  }
+  function loadM3Scene(id) {
+    if (currentRoute.name !== 'atlas' || AT.tab !== '3d') return;
+    var host = $('#m3stage'); if (!host || !window.M3D) return;
+    var sc = window.M3D.scene(id); if (!sc) return;
+    AT.sceneId = id;
+    teardown3d();
+    var hint = $('#m3hint'); if (hint) hint.textContent = '正在加载模型…';
+    var chips = $('#m3chips');
+    if (chips) $$('.chip', chips).forEach(function (c) { c.classList.toggle('on', c.dataset.id === id); });
+    try {
+      var viewer = window.M3D.create(host, {});
+      m3State.viewer = viewer; m3State.host = host; m3State.scene = sc; m3State.selected = -1; m3State.isolated = false;
+      var h = $('#m3hint'); if (h && h.parentNode) h.parentNode.removeChild(h);
+      viewer.load(sc, function (i) { m3State.selected = i; syncM3UI(); });
+      renderM3Parts(sc);
+      var tools = $('#m3tools');
+      if (tools) tools.innerHTML = '<button class="btn btn-ghost btn-sm" data-action="m3-reset">' + icon('refresh', 15) + '重置视角</button><button class="btn btn-ghost btn-sm" data-action="m3-isolate">' + icon('eye', 15) + '单独显示</button><span class="toolbar-note">拖拽旋转 · 滚轮缩放 · 点选结构</span>';
+      syncM3UI();
+    } catch (err) {
+      var h2 = $('#m3hint');
+      if (h2) h2.textContent = '3D 模型初始化失败：' + (err && err.message ? err.message : '未知错误');
+    }
+  }
+  function renderM3Parts(sc) {
+    var parts = $('#m3parts'); if (!parts) return;
+    var viewer = m3State.viewer;
+    var buttons = [];
+    (sc.parts || []).forEach(function (p, i) {
+      var mesh = viewer && viewer.parts ? viewer.parts[i] : null;
+      if (mesh && mesh.visible === false) return;
+      buttons.push('<button class="m3-part" data-action="m3-part" data-i="' + i + '">' + esc(p.n) + '</button>');
+    });
+    parts.innerHTML = buttons.join('');
+  }
+  function syncM3UI() {
+    var sc = m3State.scene; if (!sc) return;
+    var info = $('#m3info');
+    if (info) {
+      var i = m3State.selected;
+      if (i >= 0 && sc.parts[i]) info.innerHTML = '<b>' + esc(sc.parts[i].n) + '</b> · ' + esc(sc.name) + (m3State.isolated ? ' · 单独显示中' : '');
+      else info.innerHTML = '<b>' + esc(sc.name) + '</b>' + (sc.note ? ' · ' + esc(sc.note) : '') + ' · 点选结构或使用下方工具';
+    }
+    $$('.m3-part').forEach(function (b) { b.classList.toggle('on', +b.dataset.i === m3State.selected); });
+  }
+  function handleM3Part(i) {
+    var viewer = m3State.viewer; if (!viewer) return;
+    if (typeof i !== 'number' || isNaN(i)) return;
+    if (m3State.selected === i) viewer.select(-1); else viewer.select(i);
+    sfx('click');
+  }
+  function handleM3Reset() {
+    var viewer = m3State.viewer; if (!viewer) return;
+    viewer.reset();
+    m3State.isolated = false;
+    var iso = $('[data-action="m3-isolate"]');
+    if (iso) { iso.classList.remove('on'); iso.innerHTML = icon('eye', 15) + '单独显示'; }
+    sfx('click');
+  }
+  function handleM3Isolate() {
+    var viewer = m3State.viewer; if (!viewer) return;
+    m3State.isolated = !m3State.isolated;
+    viewer.isolate(m3State.isolated);
+    var iso = $('[data-action="m3-isolate"]');
+    if (iso) { iso.classList.toggle('on', m3State.isolated); iso.innerHTML = icon('eye', 15) + (m3State.isolated ? '取消单独' : '单独显示'); }
+    syncM3UI();
+    sfx('toggle');
+  }
+
+  /* ---------------- chrome ---------------- */
+  var NAV_DEFS = [
+    { r: 'home', label: '今日', icon: 'home' },
+    { r: 'learn', label: '学习', icon: 'learn' },
+    { r: 'focus', label: '重点', icon: 'focus' },
+    { r: 'quiz', label: '自测', icon: 'quiz' },
+    { r: 'bank', label: '题库', icon: 'bank' },
+    { r: 'atlas', label: '图谱', icon: 'atlas' },
+    { r: 'settings', label: '设置', icon: 'settings' }
+  ];
+  var TITLES = { home: '今日 · 总览', learn: '学习 · 逐页批注', focus: '重点 · 彩标速览', quiz: '自测 · 红笔挖空', bank: '题库 · 选择/填空/问答/名词', atlas: '图谱 · 图片与 3D', settings: '设置 · 偏好与数据' };
+  function navItem(n, active) {
+    var on = active === n.r, count = '';
+    if (n.r === 'focus') count = '<span class="nav-count">' + POINTS.length + '</span>';
+    else if (n.r === 'bank') count = '<span class="nav-count">' + bankTotalAll() + '</span>';
+    else if (n.r === 'atlas') count = '<span class="nav-count">' + IMAGES.length + '</span>';
+    return '<a class="nav-item' + (on ? ' on' : '') + '" href="#/' + n.r + '"' + (on ? ' aria-current="page"' : '') + '>' + icon(n.icon, 18) + '<span>' + n.label + '</span>' + count + '</a>';
+  }
+  function renderRail(active) {
+    var rail = $('#rail'); if (!rail) return;
+    var pct = Math.min(100, Math.round(S.today.count / Math.max(1, S.goal) * 100));
+    rail.innerHTML = '<a class="rail-brand" href="#/home" aria-label="回到今日"><span class="brand-seal">解</span><span class="brand-text"><strong>解剖批注</strong><span>ANATOMY NOTES</span></span></a>'
+      + '<nav class="rail-nav" aria-label="主导航"><div class="nav-label">每日</div>' + navItem(NAV_DEFS[0], active)
+      + '<div class="nav-label">学习</div>' + NAV_DEFS.slice(1, 6).map(function (n) { return navItem(n, active); }).join('')
+      + '<div class="nav-label">系统</div>' + navItem(NAV_DEFS[6], active) + '</nav>'
+      + '<div class="rail-foot"><div class="streak-card"><div class="streak-top">' + icon('flame', 16) + '<span>连续学习</span><b data-streak-days>' + S.streak.days + '</b><small>天</small></div>'
+      + '<div class="rail-goal"><span>今日进度 <b data-goal-text>' + S.today.count + ' / ' + S.goal + '</b></span><div class="bar"><div class="bar-fill" data-goal-fill style="width:' + pct + '%;background:var(--gold)"></div></div></div></div></div>';
+  }
+  function renderTopbar(route) {
+    var bar = $('#topbar'); if (!bar) return;
+    var dark = S.theme === 'dark';
+    var title = TITLES[route.name] || TITLES.home;
+    bar.innerHTML = '<div class="tb-left"><a class="tb-brand-m" href="#/home"><span class="seal">解</span>解剖批注</a><span class="tb-title">' + esc(title) + '</span><span class="tb-date">' + dateLabel() + '</span></div>'
+      + '<div class="tb-right"><span class="today-pill">' + icon('target', 14) + '今日 <b data-today-count>' + S.today.count + '</b> / <span data-goal-num>' + S.goal + '</span></span>'
+      + '<button class="icon-btn" data-action="toggle-sound" aria-label="' + (S.sound ? '关闭音效' : '打开音效') + '" title="' + (S.sound ? '音效开' : '音效关') + '">' + icon(S.sound ? 'sound' : 'mute', 18) + '</button>'
+      + '<button class="icon-btn" data-action="toggle-theme" aria-label="切换主题" title="' + (dark ? '切到浅色' : '切到深色') + '">' + icon(dark ? 'sun' : 'moon', 18) + '</button></div>';
+  }
+  function renderTabbar(active) {
+    var tab = $('#tabbar'); if (!tab) return;
+    var moreOn = active === 'bank' || active === 'atlas' || active === 'settings';
+    tab.innerHTML = NAV_DEFS.slice(0, 4).map(function (n) {
+      return '<a class="tab-item' + (active === n.r ? ' on' : '') + '" href="#/' + n.r + '"' + (active === n.r ? ' aria-current="page"' : '') + '>' + icon(n.icon, 21) + '<span>' + n.label + '</span></a>';
+    }).join('') + '<button class="tab-item' + (moreOn ? ' on' : '') + '" data-action="open-more">' + icon('more', 21) + '<span>更多</span></button>';
+  }
+
+  /* ---------------- router / paint ---------------- */
+  var currentRoute = { name: 'home', arg: '', q: new URLSearchParams('') };
+  var lastKey = '';
+  var ALLOWED = ['home', 'learn', 'focus', 'quiz', 'bank', 'atlas', 'settings'];
+  var F = { ch: 'all', lv: 'all', q: '', bm: false, mask: false, limit: 24, fp: '' };
+  var CH_UI = { only: false, mask: false };
+  var QZ = { chapter: 'all', level: 'all', count: 10 };
+  var quiz = null;
+  var B = { tab: 'mcq', chapter: 'all', limit: 8, picked: {} };
+  var BANK_LIMIT = 8;
+  var qaOpen = {};
+
+  function parseHash() {
+    var raw = location.hash.replace(/^#\/?/, '');
+    var parts = raw.split('?');
+    var path = parts[0] || 'home';
+    var q = new URLSearchParams(parts[1] || '');
+    var seg = path.split('/');
+    var name = seg[0] || 'home';
+    var arg = '';
+    try { arg = seg[1] ? decodeURIComponent(seg[1]) : ''; } catch (e) { arg = ''; }
+    return { name: name, arg: arg, q: q };
+  }
+  function focusHash(o) {
+    o = o || {};
+    var ch = 'ch' in o ? o.ch : F.ch;
+    var lv = 'lv' in o ? o.lv : F.lv;
+    var q = 'q' in o ? o.q : F.q;
+    var bm = 'bm' in o ? o.bm : F.bm;
+    var mask = 'mask' in o ? o.mask : F.mask;
+    var p = new URLSearchParams();
+    if (ch && ch !== 'all') p.set('ch', ch);
+    if (lv && lv !== 'all') p.set('lv', lv);
+    if (q) p.set('q', q);
+    if (bm) p.set('bm', '1');
+    if (mask) p.set('mask', '1');
+    var s = p.toString();
+    return '#/focus' + (s ? '?' + s : '');
+  }
+  function syncFocusFromRoute(q) {
+    var ch = q.get('ch') || 'all'; if (ch !== 'all' && !CHMAP[ch]) ch = 'all';
+    var lv = q.get('lv') || 'all'; if (['all', 'core', 'key'].indexOf(lv) < 0) lv = 'all';
+    var text = q.get('q') || '';
+    if (text.length > 40) text = text.slice(0, 40);
+    var bm = q.get('bm') === '1', mask = q.get('mask') === '1';
+    var fp = [ch, lv, text, bm ? '1' : '0'].join('|');
+    if (F.fp !== fp) { F.fp = fp; F.limit = 24; }
+    F.ch = ch; F.lv = lv; F.q = text; F.bm = bm; F.mask = mask;
+  }
+  function go(hash) {
+    if (location.hash === hash) handleRoute(); else location.hash = hash;
+  }
+  function handleRoute() {
+    var r = parseHash();
+    if (ALLOWED.indexOf(r.name) < 0) r.name = 'home';
+    if (r.name === 'learn' && r.arg && !CHMAP[r.arg]) r.arg = '';
+    if (r.name === 'focus') syncFocusFromRoute(r.q);
+    currentRoute = r;
+    var key = r.name + '/' + (r.arg || '');
+    if (key !== lastKey) { lastKey = key; try { window.scrollTo(0, 0); } catch (e) { /* ignore */ } }
+    renderChrome(r);
+    paintView(r);
+  }
+  function renderChrome(r) {
+    renderRail(r.name); renderTopbar(r); renderTabbar(r.name);
+  }
+  function paintView(r) {
+    var view = $('#view'); if (!view) return;
+    if (!(r.name === 'atlas' && AT.tab === '3d')) teardown3d();
+    switch (r.name) {
+      case 'home': renderHome(view); break;
+      case 'learn': if (r.arg && CHMAP[r.arg]) renderChapter(view, r.arg); else renderLearn(view); break;
+      case 'focus': renderFocus(view); break;
+      case 'quiz': renderQuiz(view); break;
+      case 'bank': renderBank(view); break;
+      case 'atlas': renderAtlas(view); break;
+      case 'settings': renderSettings(view); break;
+      default: renderHome(view);
+    }
+    initReveal();
+  }
+  function pageHead(kicker, title, desc, extra) {
+    return '<div class="page-head"><div><div class="page-kicker">' + kicker + '</div><h1 class="page-title">' + title + '</h1><div class="page-desc">' + desc + '</div></div>' + (extra || '') + '</div>';
+  }
+
+  /* ---------------- home ---------------- */
+  var CORE_POINTS = POINTS.filter(function (pt) { return pt.lv === 'core'; });
+  var quotePool = CORE_POINTS.length ? CORE_POINTS : POINTS;
+  var quoteIdx = quotePool.length ? Math.floor(Math.random() * quotePool.length) : 0;
+  function quoteInner(pt) {
+    if (!pt) return '';
+    return '<div class="quote-card card" id="quote-card"><div class="quote-head"><span class="eyebrow">红笔抽背</span><span class="quote-src">' + esc(pt.chName) + ' · P' + pt.page + ' · ' + esc(pt.title) + '</span></div>'
+      + '<div class="quote-text mask-on" id="quote-body">' + paraRunsHtml(pt.runs) + '</div>'
+      + '<div class="quote-foot"><button class="btn btn-ghost btn-sm" data-action="toggle-mask" data-target="#quote-body">' + icon('eye', 15) + '显示彩字</button>'
+      + '<button class="btn btn-ghost btn-sm" data-action="quote-next">' + icon('refresh', 15) + '换一条</button>'
+      + '<button class="btn btn-ghost btn-sm" data-action="speak-point" data-id="' + pt.id + '">' + icon('sound', 15) + '朗读</button>'
+      + '<a class="btn btn-ghost btn-sm" href="#/learn/' + pt.ch + '">' + icon('book', 15) + '看原文</a></div></div>';
+  }
+  function statCard(ic, color, num, label) {
+    return '<div class="stat-card ' + color + '"><div class="stat-ico">' + icon(ic, 19) + '</div><div><div class="stat-num">' + num + '</div><div class="stat-label">' + label + '</div></div></div>';
+  }
+  function renderHome(view) {
+    var ov = overallProgress();
+    var pct = Math.min(1, S.goal ? S.today.count / S.goal : 0);
+    var R = 66, CIRC = 2 * Math.PI * R;
+    var groups = [];
+    CH.forEach(function (ch) { if (groups.indexOf(ch.group) < 0) groups.push(ch.group); });
+    var mapHtml = groups.map(function (g) {
+      var items = CH.filter(function (ch) { return ch.group === g; }).map(function (ch) {
+        var st = chapterStats(ch);
+        return '<a class="map-item" href="#/learn/' + ch.id + '" style="--accent:' + chapterColor(ch.id) + '"><span class="map-ico">' + (ch.icon || '📖') + '</span><span class="map-name">' + esc(ch.name) + '</span><span class="map-bar"><i style="width:' + st.pct + '%"></i></span><span class="map-pct">' + st.pct + '%</span></a>';
+      }).join('');
+      return '<div class="map-group"><span class="map-group-name">' + esc(g) + '</span><div class="map-items">' + items + '</div></div>';
+    }).join('');
+    var lastId = (S.lastChapter && CHMAP[S.lastChapter]) ? S.lastChapter : '';
+    var heroCta = lastId ? '继续学 · ' + esc(CHMAP[lastId].name) : '开始学习';
+    var heroLink = lastId ? '#/learn/' + lastId : '#/learn';
+    var remaining = Math.max(0, S.goal - S.today.count);
+    var quote = quotePool[quoteIdx];
+
+    view.innerHTML = '<div class="page">'
+      + '<section class="hero">'
+      + '<svg class="hero-deco" viewBox="0 0 400 400" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="250" cy="190" r="140"/><circle cx="250" cy="190" r="96"/><circle cx="250" cy="190" r="52"/><path d="M250 50v100M250 230v120M110 190h100M290 190h100"/><path d="M160 100l180 180M340 100 160 280"/></svg>'
+      + '<div class="hero-copy"><div class="hero-kicker">系统解剖学 · ' + CH.length + ' 章彩标批注</div>'
+      + '<h1 class="hero-title">把老师的<em class="title-mark">红笔</em>，<br>背成自己的。</h1>'
+      + '<p class="hero-desc">' + CH.length + ' 份课程 PPT / PDF 的批注逐页整理，红、绿两色原样保留：红色是老师反复标注的考点，绿色是理解、分类与补充。可以遮住彩字默背，也可以直接拿红笔挖空自测。</p>'
+      + '<div class="hero-actions"><a class="btn btn-primary" href="' + heroLink + '">' + icon('learn', 17) + heroCta + '</a><a class="btn btn-ghost" href="#/focus">' + icon('focus', 17) + '重点速览</a><a class="btn btn-ghost" href="#/quiz">' + icon('quiz', 17) + '遮字自测</a></div></div>'
+      + '<div class="hero-side"><div class="ring-wrap"><svg class="ring ring-svg" width="158" height="158" viewBox="0 0 158 158" aria-hidden="true"><defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#C23A2E"/><stop offset="1" stop-color="#E9A23B"/></linearGradient></defs><circle class="ring-track" cx="79" cy="79" r="' + R + '" stroke-width="11"/><circle class="ring-val" cx="79" cy="79" r="' + R + '" stroke-width="11" stroke-dasharray="' + CIRC.toFixed(1) + '" stroke-dashoffset="' + (CIRC * (1 - pct)).toFixed(1) + '"/></svg><div class="ring-center"><span class="ring-num">' + S.today.count + '</span><span class="ring-sub">今日 · 目标 ' + S.goal + '</span></div></div>'
+      + '<div class="hero-side-text"><span class="hero-chip">今日</span><p class="today-note">' + (remaining <= 0 ? '今日目标已完成，继续保持。' : '再来 <b>' + remaining + '</b> 个，今日目标就达成。') + '</p><p class="today-note">连续 <b>' + S.streak.days + '</b> 天 · 已掌握 <b>' + ov.masteredSlides + '</b> 页</p></div></div>'
+      + '</section>'
+      + '<div class="stat-grid">' + statCard('learn', 'red', STATS.chapters, '章课程批注') + statCard('layers', 'blue', STATS.slides, '页文字批注') + statCard('focus', 'red', STATS.core, '段红笔核心') + statCard('book', 'green', STATS.key, '段绿笔理解') + '</div>'
+      + '<div class="legend"><span class="legend-title">看色识重点</span><span class="legend-item"><i class="dot red"></i><b>红色 · 玫红 · 橙</b> 老师标出的核心考点</span><span class="legend-item"><i class="dot green"></i><b>绿 · 紫 · 青</b> 理解、分类与补充</span><span class="legend-item"><i class="dot blue"></i>蓝 / 黑为正文</span><span class="legend-note">颜色取自 PPT / PDF 原始字体色</span></div>'
+      + '<section class="section"><div class="sec-head"><div><h2 class="sec-title">今日抽背</h2><div class="sec-sub">先遮住彩字回忆，再点开对答案</div></div><a class="sec-link" href="#/focus">全部 ' + POINTS.length + ' 条重点 ' + icon('arrowR', 14) + '</a></div><div id="quote-wrap">' + quoteInner(quote) + '</div></section>'
+      + '<section class="section"><div class="sec-head"><div><h2 class="sec-title">学习地图</h2><div class="sec-sub">按课程顺序 · ' + groups.length + ' 组 ' + CH.length + ' 章</div></div><a class="sec-link" href="#/learn">进入章节 ' + icon('arrowR', 14) + '</a></div><div class="map-card card">' + mapHtml + '</div></section>'
       + '</div>';
-    $$('.fb-cat', v).forEach(function (b) {
-      b.addEventListener('click', function () {
-        $$('.fb-cat', v).forEach(function (x) { x.classList.remove('on'); });
-        b.classList.add('on');
-      });
+    /* 给学习地图的进度条用章节色 */
+    $$('.map-item', view).forEach(function (a) {
+      var id = (a.getAttribute('href') || '').replace('#/learn/', '');
+      var bar = $('.map-bar i', a); if (bar) bar.style.background = chapterColor(id);
     });
-    $('#fb-ctx', v).addEventListener('change', function () {
-      $('#fb-ctx-box').style.display = this.checked ? '' : 'none';
-    });
-    $('#fb-send', v).addEventListener('click', function () { fbSubmit('gh'); });
-    $('#fb-copy', v).addEventListener('click', function () { fbSubmit('copy'); });
-    paintRecent();
   }
 
-  /* ================= 设置 ================= */
-  function openSettings() {
-    var m = $('#modal');
-    m.innerHTML = '<div class="modal"><div class="modal-mask" data-close></div>'
-      + '<div class="sheet"><div class="sheet-grip"></div>'
-      + '<h3>设置与数据</h3>'
-      + '<div class="sheet-row"><span>深色模式<small>夜里背书记忆更省眼</small></span>'
-      + '<button class="btn" data-act="theme" style="min-width:74px">' + (S.prefs.theme === 'dark' ? '已开启' : '已关闭') + '</button></div>'
-      + '<div class="sheet-row"><span>每日目标<small>每天背多少张卡片</small></span>'
-      + '<div class="row" style="gap:6px"><button class="btn" data-goal="-5">−</button>'
-      + '<b style="min-width:38px;text-align:center;font-variant-numeric:tabular-nums">' + (S.prefs.goal || 30) + '</b>'
-      + '<button class="btn" data-goal="5">＋</button></div></div>'
-      + '<div class="sheet-row"><span>导出学习记录<small>备份成 JSON，可换设备导入</small></span>'
-      + '<button class="btn" data-act="export">导出</button></div>'
-      + '<div class="sheet-row"><span>导入记录<small>选择之前导出的 JSON</small></span>'
-      + '<label class="btn" style="margin:0">导入<input type="file" accept="application/json,.json" id="imp" hidden></label></div>'
-      + '<div class="sheet-row"><span>清空进度<small>背过的、错题、连续天数全部归零</small></span>'
-      + '<button class="btn" data-act="reset" style="color:var(--bad)">清空</button></div>'
-      + '<div class="sheet-row"><span>意见反馈<small>哪条写错了、想加什么功能</small></span>'
-      + '<button class="btn" data-act="fb">去写</button></div>'
-      + '<div class="divider"></div>'
-      + '<div class="small muted" style="line-height:1.9">'
-      + '内容：名词 ' + TERMS.length + ' · 简答 ' + QA.length + ' · 选择 ' + MCQ.length + ' · 填空 ' + FILL.length + ' · 术语 ' + VOCAB.length + ' · 图 ' + IMAGES.length + '<br>'
-      + '题库整理自老师发的复习重点与题库；配图搜集自网络，仅供个人学习使用，勿作他用。<br>'
-      + '<span class="mono tiny">' + E(META.version || '1.0') + ' · ' + E(META.updated || '') + '</span>'
-      + '</div></div></div>';
-    $$('[data-close]', m).forEach(function (el) { el.addEventListener('click', close); });
-    function close() { m.innerHTML = ''; document.body.style.overflow = ''; }
-    document.body.style.overflow = 'hidden';
-
-    $('[data-act="theme"]', m).addEventListener('click', function () {
-      S.prefs.theme = S.prefs.theme === 'dark' ? 'light' : 'dark';
-      applyTheme(S.prefs.theme); save();
-      this.textContent = S.prefs.theme === 'dark' ? '已开启' : '已关闭';
+  /* ---------------- learn ---------------- */
+  function renderLearn(view) {
+    var ov = overallProgress();
+    var groups = [];
+    CH.forEach(function (ch) { if (groups.indexOf(ch.group) < 0) groups.push(ch.group); });
+    var html = groups.map(function (g) {
+      var cards = CH.filter(function (ch) { return ch.group === g; }).map(function (ch) {
+        var st = chapterStats(ch), color = chapterColor(ch.id);
+        return '<a class="chapter-card reveal" href="#/learn/' + ch.id + '" style="--accent:' + color + '">'
+          + '<div class="ch-top"><span class="ch-ico">' + (ch.icon || '📖') + '</span>' + (st.pct >= 100 ? '<span class="ch-done">' + icon('check', 14) + '</span>' : '') + '</div>'
+          + '<div class="ch-name">' + esc(ch.name) + '</div>'
+          + '<div class="ch-meta">' + st.total + ' 页批注 · 红笔 ' + ptCount(ch, 'core') + ' 段 · 绿笔 ' + ptCount(ch, 'key') + ' 段</div>'
+          + '<div class="ch-progress"><div class="bar"><div class="bar-fill" style="width:' + st.pct + '%;background:' + color + '"></div></div><div class="ch-foot"><span>已学 ' + st.done + ' / ' + st.total + ' 页</span><span class="pct">' + st.pct + '%</span></div></div>'
+          + '</a>';
+      }).join('');
+      return '<h3 class="group-title">' + esc(g) + '</h3><div class="chapter-grid">' + cards + '</div>';
+    }).join('');
+    view.innerHTML = '<div class="page">' + pageHead('学习 · ' + CH.length + ' 章', '按章学，一页一页吃透', '每页都是课程 PPT / PDF 的原始批注，可以只看彩标，也可以把彩字遮起来默背。点卡片进入章节。', '')
+      + '<div class="learn-overview"><div class="lo-text"><b>学习进度</b><span>已掌握 ' + ov.masteredSlides + ' / ' + STATS.slides + ' 页 · 已背 ' + ov.masteredPoints + ' / ' + POINTS.length + ' 条重点</span></div><div class="lo-bar"><div class="bar"><div class="bar-fill" style="width:' + ov.pct + '%;background:var(--green)"></div></div></div><span class="toolbar-note">' + ov.pct + '%</span></div>'
+      + html + '</div>';
+  }
+  function renderChapter(view, id) {
+    var ch = CHMAP[id], idx = chapterIndex(id);
+    var slides = slidesOf(ch), st = chapterStats(ch), color = chapterColor(ch.id);
+    var cc = ptCount(ch, 'core'), kc = ptCount(ch, 'key');
+    if (S.lastChapter !== id) { S.lastChapter = id; save(); }
+    var prev = idx > 0 ? CH[idx - 1] : null, next = idx >= 0 && idx < CH.length - 1 ? CH[idx + 1] : null;
+    var slidesHtml = slides.map(function (pg) {
+      var paras = pg.p || [];
+      var hasCore = paras.some(function (pa) { return paraHas(pa, 'core'); });
+      var hasKey = paras.some(function (pa) { return paraHas(pa, 'key'); });
+      var hasHl = hasCore || hasKey;
+      var mastered = !!S.slides[ch.id + '#' + pg.n];
+      var pc = paras.filter(function (pa) { return paraHas(pa, 'core'); }).length;
+      var pk = paras.filter(function (pa) { return paraHas(pa, 'key'); }).length;
+      var title = titleOf(ch, pg);
+      var body = paras.map(function (pa) {
+        var cl = 'para norm';
+        if (paraHas(pa, 'core')) cl = 'para has-core'; else if (paraHas(pa, 'key')) cl = 'para has-key';
+        return '<p class="' + cl + '">' + paraRunsHtml(pa.runs) + '</p>';
+      }).join('');
+      return '<article class="slide-card reveal' + (hasHl ? ' has-hl-card' : '') + (mastered ? ' mastered' : '') + '" data-slide="' + pg.n + '">'
+        + '<div class="slide-head"><span class="slide-no">P.' + pg.n + '</span><h2 class="slide-title">' + esc(title) + '</h2><div class="slide-tags">' + (pc ? '<span class="tag core">红笔 ' + pc + '</span>' : '') + (pk ? '<span class="tag key">绿笔 ' + pk + '</span>' : '') + '</div></div>'
+        + '<div class="slide-body">' + body + '</div>'
+        + '<div class="slide-actions"><span class="toolbar-note">' + (hasHl ? '本页有彩标 · 可遮住回忆' : '原文页') + '</span><div class="sa-right">'
+        + '<button class="btn btn-ghost btn-sm" data-action="speak-slide" data-ch="' + ch.id + '" data-n="' + pg.n + '">' + icon('sound', 15) + '朗读</button>'
+        + '<button class="btn btn-ghost btn-sm master-btn' + (mastered ? ' on' : '') + '" data-action="slide-master" data-ch="' + ch.id + '" data-n="' + pg.n + '">' + icon('check', 15) + (mastered ? '已掌握' : '标记已掌握') + '</button>'
+        + '</div></div></article>';
+    }).join('');
+    view.innerHTML = '<div class="page chapter-wrap' + (CH_UI.only ? ' only-focus' : '') + (CH_UI.mask ? ' mask-on' : '') + '" data-chapter="' + ch.id + '" style="--accent:' + color + '">'
+      + '<a class="back-link" href="#/learn">' + icon('arrowL', 15) + '全部章节</a>'
+      + '<div class="chapter-hero"><span class="ch-hero-ico">' + (ch.icon || '📖') + '</span><div class="ch-hero-main"><div class="eyebrow">' + esc(ch.group || '') + ' · ' + (ch.kind === 'pdf' ? 'PDF 批注' : 'PPT 批注') + '</div><h1>' + esc(ch.name) + '</h1><div class="ch-hero-meta">' + slides.length + ' 页文字批注 · 红笔 ' + cc + ' 段 · 绿笔 ' + kc + ' 段 · 来源：' + esc(ch.source || '课程课件') + '</div></div>'
+      + '<div class="ch-hero-stats"><div class="hero-stat"><div class="hero-stat-num">' + st.total + '</div><div class="hero-stat-label">批注页</div></div><div class="hero-stat"><div class="hero-stat-num red">' + cc + '</div><div class="hero-stat-label">红笔段落</div></div><div class="hero-stat"><div class="hero-stat-num green">' + kc + '</div><div class="hero-stat-label">绿笔段落</div></div></div></div>'
+      + '<div class="ch-progress-row"><div class="bar"><div class="bar-fill" data-ch-fill style="width:' + st.pct + '%;background:var(--accent)"></div></div><span data-ch-text>已掌握 ' + st.done + ' / ' + st.total + ' 页</span></div>'
+      + '<div class="toolbar"><div class="toolbar-left"><label class="switch"><input type="checkbox" id="only-focus"' + (CH_UI.only ? ' checked' : '') + '><span class="track"></span><span>只看彩标</span></label><label class="switch"><input type="checkbox" id="chap-mask"' + (CH_UI.mask ? ' checked' : '') + '><span class="track"></span><span>遮住彩字</span></label></div><div class="toolbar-right"><span class="toolbar-note" data-ch-note>已掌握 ' + st.done + ' / ' + st.total + ' 页</span></div></div>'
+      + slidesHtml
+      + '<div class="chapter-nav">' + (prev ? '<a class="chap-link prev" href="#/learn/' + prev.id + '"><small>' + icon('arrowL', 13) + '上一章</small><b>' + esc(prev.name) + '</b></a>' : '') + (next ? '<a class="chap-link next" href="#/learn/' + next.id + '"><small>下一章' + icon('arrowR', 13) + '</small><b>' + esc(next.name) + '</b></a>' : '') + '</div>'
+      + '</div>';
+    bindChapter(view, ch.id);
+  }
+  function bindChapter(view) {
+    var root = $('.chapter-wrap', view); if (!root) return;
+    var of = $('#only-focus', view);
+    if (of) of.addEventListener('change', function () { CH_UI.only = of.checked; root.classList.toggle('only-focus', of.checked); sfx('toggle'); });
+    var cm = $('#chap-mask', view);
+    if (cm) cm.addEventListener('change', function () {
+      CH_UI.mask = cm.checked;
+      if (cm.checked) $$('.hl.revealed', root).forEach(function (h) { h.classList.remove('revealed'); });
+      root.classList.toggle('mask-on', cm.checked); sfx('toggle');
     });
-    $$('[data-goal]', m).forEach(function (b) {
-      b.addEventListener('click', function () {
-        S.prefs.goal = clamp((S.prefs.goal || 30) + (+b.dataset.goal), 5, 200);
+  }
+  function updateChapterProgress(chId, view) {
+    var ch = CHMAP[chId]; if (!ch) return;
+    var st = chapterStats(ch);
+    var root = $('.chapter-wrap[data-chapter="' + chId + '"]', view) || view;
+    $$('[data-ch-fill]', root).forEach(function (el) { el.style.width = st.pct + '%'; });
+    $$('[data-ch-text]', root).forEach(function (el) { el.textContent = '已掌握 ' + st.done + ' / ' + st.total + ' 页'; });
+    $$('[data-ch-note]', root).forEach(function (el) { el.textContent = '已掌握 ' + st.done + ' / ' + st.total + ' 页'; });
+  }
+
+  /* ---------------- focus ---------------- */
+  function pointsFiltered() {
+    var q = (F.q || '').toLowerCase();
+    return POINTS.filter(function (pt) {
+      if (F.ch !== 'all' && pt.ch !== F.ch) return false;
+      if (F.lv !== 'all' && pt.lv !== F.lv) return false;
+      if (F.bm && !S.bookmarks[pt.id]) return false;
+      if (q) {
+        var hay = (pt.text + ' ' + pt.chName + ' ' + pt.title).toLowerCase();
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
+    });
+  }
+  function renderFocus(view) {
+    var list = pointsFiltered(), shown = list.slice(0, F.limit);
+    var allN = POINTS.length, coreN = POINTS.filter(function (p) { return p.lv === 'core'; }).length, keyN = allN - coreN;
+    var chChips = '<a class="chip' + (F.ch === 'all' ? ' on' : '') + '" href="' + focusHash({ ch: 'all' }) + '">全部 ' + allN + '</a>' + CH.map(function (ch) {
+      return '<a class="chip' + (F.ch === ch.id ? ' on' : '') + '" href="' + focusHash({ ch: ch.id }) + '">' + esc(ch.name) + ' · ' + CH_POINTS[ch.id].length + '</a>';
+    }).join('');
+    var lvChips = '<a class="chip' + (F.lv === 'all' ? ' on' : '') + '" href="' + focusHash({ lv: 'all' }) + '">全部 ' + allN + '</a>'
+      + '<a class="chip core' + (F.lv === 'core' ? ' on' : '') + '" href="' + focusHash({ lv: 'core' }) + '">红笔核心 ' + coreN + '</a>'
+      + '<a class="chip key' + (F.lv === 'key' ? ' on' : '') + '" href="' + focusHash({ lv: 'key' }) + '">绿笔理解 ' + keyN + '</a>';
+    var bmCount = bookmarkCount();
+    var cards = shown.map(function (pt) {
+      var on = !!S.points[pt.id], bm = !!S.bookmarks[pt.id];
+      return '<article class="point-card' + (on ? ' mastered' : '') + '">'
+        + '<div class="point-head"><span class="point-level ' + pt.lv + '">' + (pt.lv === 'core' ? '红笔' : '绿笔') + '</span><span class="point-src">' + esc(pt.chName) + ' · P' + pt.page + ' · ' + esc(pt.title) + '</span>'
+        + '<button class="bookmark-btn' + (bm ? ' on' : '') + '" data-action="bookmark" data-id="' + pt.id + '" aria-label="收藏" aria-pressed="' + bm + '" title="收藏">' + icon('bookmark', 17) + '</button></div>'
+        + '<div class="point-body">' + paraRunsHtml(pt.runs) + '</div>'
+        + '<div class="point-actions"><span class="point-idx">原文 P.' + pt.page + '</span><div class="sa-right"><button class="btn btn-ghost btn-sm" data-action="speak-point" data-id="' + pt.id + '">' + icon('sound', 15) + '朗读</button>'
+        + '<button class="btn btn-ghost btn-sm master-btn' + (on ? ' on' : '') + '" data-action="point-master" data-id="' + pt.id + '">' + icon('check', 15) + (on ? '已背' : '标记已背') + '</button></div></div></article>';
+    }).join('');
+    var listHtml = list.length
+      ? '<div class="point-list' + (F.mask ? ' mask-on' : '') + '" id="point-list">' + cards + '</div>' + (list.length > F.limit ? '<div class="load-more"><button class="btn btn-ghost" data-action="focus-more">再加载 24 条（还有 ' + (list.length - F.limit) + ' 条）</button></div>' : '')
+      : '<div class="card empty"><div class="empty-ico">' + icon('search', 22) + '</div><b>没有找到匹配的重点</b><p>换个关键词，或者清空筛选看看全部彩标。</p><a class="btn btn-ghost btn-sm" href="#/focus">清空筛选</a></div>';
+    view.innerHTML = '<div class="page">' + pageHead('重点 · 全站彩标', '红笔是考点，绿笔是理解', '把 ' + CH.length + ' 章里的彩标片段全部拆出来：共 <b>' + allN + '</b> 条，其中红笔核心 ' + coreN + ' 条、绿笔理解 ' + keyN + ' 条。打开「遮住彩字」逐条回忆，点一下色块揭示答案。', '')
+      + '<div class="filter-panel card"><div class="chapter-scroller" aria-label="按章节筛选">' + chChips + '</div>'
+      + '<div class="filter-row"><div class="chips">' + lvChips + '</div><a class="chip' + (F.bm ? ' on' : '') + '" href="' + focusHash({ bm: !F.bm }) + '">' + icon('bookmark', 13) + '只看收藏 ' + bmCount + '</a></div>'
+      + '<div class="filter-row"><div class="search-box">' + icon('search', 16) + '<input type="search" id="focus-q" placeholder="搜一搜：胸骨角 / 内囊 / 12 对" value="' + esc(F.q) + '" aria-label="搜索重点">' + (F.q ? '<button class="search-clear" data-action="focus-clear" aria-label="清空搜索">' + icon('x', 14) + '</button>' : '') + '</div><button class="search-go" data-action="focus-search">搜索</button>'
+      + '<label class="switch"><input type="checkbox" id="focus-mask"' + (F.mask ? ' checked' : '') + '><span class="track"></span><span>遮住彩字</span></label></div>'
+      + '<div class="filter-row">' + (F.q ? '<span class="focus-search-chip">搜索「' + esc(F.q) + '」<button data-action="focus-clear" aria-label="清除">' + icon('x', 12) + '</button></span>' : '') + '<span class="toolbar-note">找到 <b>' + list.length + '</b> 条 · 已显示 ' + shown.length + ' 条</span><a class="sec-link" style="margin-left:auto" href="#/focus">重置筛选</a></div></div>'
+      + listHtml + '</div>';
+    bindFocus(view);
+  }
+  function bindFocus(view) {
+    var input = $('#focus-q', view);
+    if (input) input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go(focusHash({ q: input.value.trim() })); sfx('click'); } });
+    var mask = $('#focus-mask', view);
+    if (mask) mask.addEventListener('change', function () { sfx('toggle'); go(focusHash({ mask: mask.checked })); });
+    var input2 = $('#focus-q', view);
+    if (input2) input2.addEventListener('search', function () { if (!input2.value) go(focusHash({ q: '' })); });
+  }
+
+  /* ---------------- quiz ---------------- */
+  function shuffle(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  function quizPool() {
+    return QITEMS.filter(function (q) {
+      if (QZ.chapter !== 'all' && q.ch !== QZ.chapter) return false;
+      if (QZ.level !== 'all' && q.lv !== QZ.level) return false;
+      return true;
+    });
+  }
+  function distractorsFor(item, n) {
+    var ans = item.answer, same = [], glob = [], seen = {};
+    seen[ans] = true;
+    QITEMS.forEach(function (o) {
+      if (!o.answer || o.answer === ans || o.answer.length > 40) return;
+      if (item.before.indexOf(o.answer) >= 0 || item.after.indexOf(o.answer) >= 0) return;
+      var score = 0;
+      if (o.ch === item.ch) score += 3;
+      if (o.lv === item.lv) score += 1;
+      var diff = Math.abs(o.answer.length - ans.length);
+      score -= diff * 0.8;
+      if (diff <= 2) score += 1.5;
+      if (o.answer.indexOf(ans) >= 0 || ans.indexOf(o.answer) >= 0) score -= 4;
+      if (o.lv === 'core') score += 0.3;
+      var rec = { a: o.answer, score: score + Math.random() * 2.2 };
+      if (o.ch === item.ch) same.push(rec); else glob.push(rec);
+    });
+    function uniq(arr) { var s = {}; return arr.filter(function (r) { if (s[r.a]) return false; s[r.a] = true; return true; }); }
+    same = uniq(same); glob = uniq(glob);
+    same.sort(function (a, b) { return b.score - a.score; });
+    glob.sort(function (a, b) { return b.score - a.score; });
+    var out = [], picked = {};
+    var topSame = shuffle(same.slice(0, 10));
+    topSame.forEach(function (r) { if (out.length < n && !picked[r.a]) { picked[r.a] = true; out.push(r.a); } });
+    var topGlob = shuffle(glob.slice(0, 18));
+    topGlob.forEach(function (r) { if (out.length < n && !picked[r.a]) { picked[r.a] = true; out.push(r.a); } });
+    if (out.length < n) {
+      shuffle(glob).forEach(function (r) { if (out.length < n && !picked[r.a]) { picked[r.a] = true; out.push(r.a); } });
+    }
+    return out;
+  }
+  function makeQuestion(item) {
+    var ds = distractorsFor(item, 3);
+    if (ds.length < 3) return null;
+    var opts = shuffle([item.answer].concat(ds));
+    return { q: item, opts: opts, ans: opts.indexOf(item.answer), chosen: undefined };
+  }
+  function startQuiz() {
+    var pool = quizPool();
+    if (pool.length < 4) { toast('这个范围的彩标太少，换一个范围试试'); return; }
+    var n = Math.min(QZ.count, pool.length);
+    var picked = shuffle(pool), items = [];
+    for (var i = 0; i < picked.length && items.length < n; i++) {
+      var mq = makeQuestion(picked[i]);
+      if (mq) items.push(mq);
+    }
+    if (items.length < 4) { toast('这个范围可挖空的题不足 4 道，换一个范围试试'); return; }
+    quiz = { items: items, i: 0, score: 0, wrong: [], done: false };
+    sfx('click');
+    paintView(currentRoute);
+  }
+  function renderQuiz(view) {
+    if (!quiz) { renderQuizSetup(view); return; }
+    if (quiz.done) { view.innerHTML = quizSummaryHtml(); return; }
+    var total = quiz.items.length, it = quiz.items[quiz.i], q = it.q;
+    var answered = it.chosen !== undefined;
+    var correct = answered && it.chosen === it.ans;
+    var opts = it.opts.map(function (o, j) {
+      var cls = 'option';
+      if (answered) {
+        if (j === it.ans) cls += ' correct';
+        else if (j === it.chosen) cls += ' wrong';
+        else cls += ' dim';
+      }
+      return '<button class="' + cls + '" data-action="quiz-opt" data-i="' + j + '"' + (answered ? ' disabled' : '') + '><span class="option-key">' + 'ABCD'[j] + '</span><span>' + esc(o) + '</span></button>';
+    }).join('');
+    var explain = '';
+    if (answered) {
+      explain = '<div class="q-explain' + (correct ? '' : ' wrong') + '"><span class="ans-line">' + (correct ? '答对了，原句是：' : '正确答案：<b>' + esc(q.answer) + '</b> · 原句：') + '</span>' + paraRunsHtml(q.runs) + '</div>';
+    }
+    var progress = Math.round((quiz.i + (answered ? 1 : 0)) / total * 100);
+    view.innerHTML = '<div class="page"><div class="quiz-shell">'
+      + '<div class="quiz-top"><span class="quiz-step">第 ' + (quiz.i + 1) + ' / ' + total + ' 题 · 已答对 ' + quiz.score + '</span><button class="quiz-exit" data-action="quiz-exit">' + icon('x', 14) + '退出自测</button></div>'
+      + '<div class="quiz-meter bar"><div class="bar-fill" style="width:' + progress + '%;background:var(--red)"></div></div>'
+      + '<div class="q-card"><div class="q-source">' + esc(q.chName) + ' · P' + q.page + ' · ' + (q.lv === 'core' ? '红笔核心' : '绿笔理解') + ' · ' + esc(q.title) + '</div>'
+      + '<div class="q-text">' + esc(q.before) + '<span class="q-blank">?</span>' + esc(q.after) + '</div>'
+      + '<div class="options">' + opts + '</div>' + explain + '</div>'
+      + '<div class="quiz-foot"><span class="quiz-score-note">' + (answered ? (correct ? '答对了 · 今日进度 +1' : '别急，回看原句再记一遍') : '从四个选项里挑一个，点击即判分') + '</span>' + (answered ? '<button class="btn btn-primary" data-action="quiz-next">' + (quiz.i === total - 1 ? '查看结果' : '下一题') + icon('arrowR', 16) + '</button>' : '') + '</div>'
+      + '</div></div>';
+  }
+  function renderQuizSetup(view) {
+    var pool = quizPool();
+    var chChips = '<button class="chip' + (QZ.chapter === 'all' ? ' on' : '') + '" data-action="qz-chapter" data-v="all">全部章节</button>' + CH.map(function (ch) {
+      return '<button class="chip' + (QZ.chapter === ch.id ? ' on' : '') + '" data-action="qz-chapter" data-v="' + ch.id + '">' + esc(ch.name) + '</button>';
+    }).join('');
+    var lvChips = [['all', '全部彩标'], ['core', '红笔核心'], ['key', '绿笔理解']].map(function (x) {
+      return '<button class="chip' + (QZ.level === x[0] ? ' on' : '') + '" data-action="qz-level" data-v="' + x[0] + '">' + x[1] + '</button>';
+    }).join('');
+    var countChips = [10, 20].map(function (n) {
+      return '<button class="chip' + (QZ.count === n ? ' on' : '') + '" data-action="qz-count" data-v="' + n + '">' + n + ' 题</button>';
+    }).join('');
+    var best = S.quiz && S.quiz.best ? S.quiz.best + '%' : '—';
+    var attempts = S.quiz && S.quiz.attempts ? S.quiz.attempts : 0;
+    view.innerHTML = '<div class="page">' + pageHead('自测 · 红笔挖空', '遮住红笔，四个选项里挑一个', '题目不是手写的：程序把你课程里的红笔、绿笔片段挖成空，再从同章重点里挑三个干扰项。<b>答对一题，今日进度 +1</b>。', '')
+      + '<div class="card quiz-setup">'
+      + '<div class="setup-block"><span class="setup-label">范围 · 章节</span><div class="chips">' + chChips + '</div></div>'
+      + '<div class="setup-block"><span class="setup-label">颜色 · 只看哪类批注</span><div class="chips">' + lvChips + '</div><div class="setup-hint">红笔多为考点，绿笔多为理解与分类。第一遍建议先选「红笔核心」，第二遍再试「全部彩标」。</div></div>'
+      + '<div class="setup-block"><span class="setup-label">题量</span><div class="chips">' + countChips + '</div></div>'
+      + '<div class="quiz-score-note">当前范围共 <b>' + pool.length + '</b> 道可挖空题 · 历史最佳 <b>' + best + '</b> · 已测 ' + attempts + ' 组 · 已掌握重点 ' + overallProgress().masteredPoints + ' 条</div>'
+      + '<div class="setup-actions"><a class="btn btn-ghost" href="#/focus">' + icon('focus', 15) + '先去背重点</a><button class="btn btn-primary" data-action="quiz-start">' + icon('play', 16) + '开始自测</button></div>'
+      + '</div></div>';
+  }
+  function quizSummaryHtml() {
+    var total = quiz.items.length, pct = Math.round(quiz.score / total * 100);
+    var title, desc;
+    if (pct >= 90) { title = '红笔已经长在你脑子里了'; desc = '这一组几乎全对。可以换「全部彩标」或更大的题量，把绿笔的理解题也收进来。'; }
+    else if (pct >= 75) { title = '很稳，再扫一遍错题'; desc = '大部分考点已经认得出。把下面错题的原句读一遍，再换一组巩固。'; }
+    else if (pct >= 60) { title = '基础在手，细节再补'; desc = '方向是对的，错的题多半是相近概念。点进原章节，把那一页的上下文再看一眼。'; }
+    else { title = '别急，先把红笔原文再读一遍'; desc = '挖空比认读难，错得多说明还没形成提取记忆。去「重点」页遮住彩字练两轮，再回来。'; }
+    var R = 62, CIR = 2 * Math.PI * R;
+    var wrongHtml = '';
+    if (quiz.wrong.length) {
+      wrongHtml = '<div class="wrong-review"><h3>错题回看（' + quiz.wrong.length + '）</h3>' + quiz.wrong.map(function (w) {
+        var q = w.item.q;
+        return '<div class="wrong-item"><div>' + esc(q.before) + ' <span class="q-blank">?</span> ' + esc(q.after) + '</div><div class="wi-ans">正确答案：' + esc(q.answer) + ' · 你选了：' + esc(w.item.opts[w.chosen]) + '</div><span class="wi-src">' + esc(q.chName) + ' · P' + q.page + ' · ' + esc(q.title) + '</span></div>';
+      }).join('') + '</div>';
+    }
+    return '<div class="page"><div class="card quiz-summary">'
+      + '<div class="score-ring"><svg class="ring" width="150" height="150" viewBox="0 0 150 150" aria-hidden="true"><defs><linearGradient id="quizGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#C23A2E"/><stop offset="1" stop-color="#E9A23B"/></linearGradient></defs><circle class="ring-track" cx="75" cy="75" r="' + R + '" stroke-width="10"/><circle class="ring-val" cx="75" cy="75" r="' + R + '" stroke-width="10" style="stroke:url(#quizGrad)" stroke-dasharray="' + CIR.toFixed(1) + '" stroke-dashoffset="' + (CIR * (1 - pct / 100)).toFixed(1) + '"/></svg><div class="score-big">' + pct + '<small>%</small></div></div>'
+      + '<h2 class="summary-title">' + title + '</h2><p class="summary-desc">答对 ' + quiz.score + ' / ' + total + ' 题。' + desc + '</p>'
+      + '<div class="summary-actions"><button class="btn btn-primary" data-action="quiz-restart">' + icon('refresh', 16) + '再来一组</button><button class="btn btn-ghost" data-action="quiz-setup">' + icon('settings', 16) + '换个范围</button><a class="btn btn-ghost" href="#/focus">' + icon('focus', 15) + '去背重点</a></div>'
+      + wrongHtml + '</div></div>';
+  }
+  function answerQuiz(i) {
+    if (!quiz || quiz.done) return;
+    var it = quiz.items[quiz.i];
+    if (!it || it.chosen !== undefined) return;
+    it.chosen = i;
+    if (i === it.ans) { quiz.score++; bumpToday(); sfx('correct'); }
+    else { quiz.wrong.push({ item: it, chosen: i }); sfx('wrong'); }
+    paintView(currentRoute);
+  }
+  function nextQuiz() {
+    if (!quiz || quiz.done) return;
+    var it = quiz.items[quiz.i];
+    if (!it || it.chosen === undefined) return;
+    if (quiz.i >= quiz.items.length - 1) {
+      quiz.done = true;
+      var total = quiz.items.length, pct = Math.round(quiz.score / total * 100);
+      S.quiz.attempts = (S.quiz.attempts || 0) + 1;
+      if (pct > (S.quiz.best || 0)) S.quiz.best = pct;
+      save();
+      sfx('complete');
+      if (pct >= 80) confetti(70);
+      paintView(currentRoute);
+      try { window.scrollTo(0, 0); } catch (e) { /* ignore */ }
+    } else {
+      quiz.i++;
+      paintView(currentRoute);
+      try { window.scrollTo(0, 0); } catch (e) { /* ignore */ }
+    }
+  }
+
+  /* ---------------- bank ---------------- */
+  var MCQ_MAP = {};
+  (A.mcq || []).forEach(function (q) { MCQ_MAP[q.id] = q; });
+  function renderBank(view) {
+    var tabs = [['mcq', '选择题'], ['fill', '填空题'], ['qa', '问答题'], ['terms', '名词解释']];
+    var counts = { mcq: (A.mcq || []).length, fill: (A.fill || []).length, qa: (A.qa || []).length, terms: (A.terms || []).length };
+    var data = bankDataAll(), list = bankFilter(data), shown = list.slice(0, B.limit);
+    var cards = shown.map(function (x, i) {
+      if (B.tab === 'mcq') return mcqCard(x, i);
+      if (B.tab === 'fill') return fillCard(x, i);
+      if (B.tab === 'qa') return qaCard(x, i);
+      return termCard(x, i);
+    }).join('');
+    var chapterOpts = '<option value="all">全部章节</option>' + (A.chapters || []).map(function (c) {
+      return '<option value="' + c.id + '"' + (B.chapter === c.id ? ' selected' : '') + '>' + esc(c.name) + '</option>';
+    }).join('');
+    view.innerHTML = '<div class="page">' + pageHead('题库 · ' + bankTotalAll() + ' 题', '把旧题库接进新界面', '选择、填空、问答、名词解释四类题，按课程章节筛。题目为公开学习资料，答案点击即现，适合第二遍复习时查漏。', '')
+      + '<div class="bank-tabs">' + tabs.map(function (t) {
+        return '<button class="bank-tab' + (B.tab === t[0] ? ' on' : '') + '" data-action="bank-tab" data-tab="' + t[0] + '">' + t[1] + '<span class="n">' + counts[t[0]] + '</span></button>';
+      }).join('') + '</div>'
+      + '<div class="bank-toolbar"><select class="select" id="bank-chapter" aria-label="按章节筛选">' + chapterOpts + '</select><span class="hint">共 ' + list.length + ' 题 · 已显示 ' + shown.length + ' 题</span></div>'
+      + (cards || '<div class="card empty"><div class="empty-ico">' + icon('bank', 22) + '</div><b>这一章暂时没有这类题</b><p>换一个章节，或切到别的题型看看。</p></div>')
+      + (list.length > B.limit ? '<div class="load-more"><button class="btn btn-ghost" data-action="bank-more">再加载 ' + BANK_LIMIT + ' 题（还有 ' + (list.length - B.limit) + ' 题）</button></div>' : '')
+      + '</div>';
+    bindBank(view);
+  }
+  function bankDataAll() {
+    if (B.tab === 'mcq') return A.mcq || [];
+    if (B.tab === 'fill') return A.fill || [];
+    if (B.tab === 'qa') return A.qa || [];
+    return A.terms || [];
+  }
+  function bankFilter(data) {
+    if (B.chapter === 'all') return data;
+    return data.filter(function (x) { return x.chapter === B.chapter; });
+  }
+  function mcqCard(q, i) {
+    var picked = B.picked[q.id], answered = picked !== undefined;
+    var opts = (q.opts || []).map(function (o, j) {
+      var cls = 'mcq-opt';
+      if (answered) {
+        cls += ' done';
+        if (j === q.ans) cls += ' correct'; else if (j === picked) cls += ' wrong'; else cls += ' dim';
+      }
+      return '<button class="' + cls + '" data-action="bank-mcq" data-id="' + esc(q.id) + '" data-i="' + j + '"><span class="k">' + 'ABCDE'[j] + '</span><span>' + esc(o) + '</span></button>';
+    }).join('');
+    var expText = '<b>答案：' + 'ABCDE'[q.ans] + '. ' + esc((q.opts || [])[q.ans] || '') + '</b>' + (q.exp ? ' · ' + esc(q.exp) : '');
+    return '<div class="bank-card" data-card="' + esc(q.id) + '"><div class="bank-q"><span class="q-num">' + (i + 1) + '.</span><span class="q-txt">' + esc(q.q) + '<span class="bank-meta">' + esc(legacyName(q.chapter)) + ' · 单选</span></span></div><div class="mcq-options">' + opts + '</div><div class="bank-exp' + (answered ? ' show' : '') + '">' + expText + '</div></div>';
+  }
+  function fillCard(f, i) {
+    var bi = 0;
+    var html = esc(f.text || '').replace(/\{([^}]*)\}/g, function (m, ans) {
+      bi++;
+      return '<button class="blank-inline" data-action="bank-blank" data-ans="' + esc(ans) + '" aria-label="点击显示答案">?</button>';
+    });
+    return '<div class="bank-card" data-card="' + esc(f.id) + '"><div class="bank-tags" style="margin-bottom:8px"><span class="bank-tag">' + esc(legacyName(f.chapter)) + ' · 填空</span><span class="bank-tag">第 ' + (i + 1) + ' 题</span></div><div class="fill-text">' + html + '</div><div class="bank-actions"><button class="btn btn-ghost btn-sm" data-action="fill-all" data-id="' + esc(f.id) + '">' + icon('eye', 15) + '显示全部</button></div></div>';
+  }
+  function qaCard(q, i) {
+    var open = !!qaOpen[q.id];
+    var pts = (q.points || []).map(function (pt) { return '<span class="pt-chip">' + esc(pt.k) + (pt.t ? ' · ' + esc(pt.t) : '') + '</span>'; }).join('');
+    var tags = (q.tags || []).map(function (t) { return '<span class="bank-tag">' + esc(t) + '</span>'; }).join('');
+    return '<div class="bank-card" data-card="' + esc(q.id) + '"><div class="bank-q"><span class="q-num">' + (i + 1) + '.</span><span class="q-txt">' + esc(q.q) + '<span class="bank-meta">' + esc(legacyName(q.chapter)) + (q.star ? ' · ' + '★'.repeat(Math.min(5, q.star)) : '') + '</span></span></div>'
+      + '<div class="bank-actions"><button class="btn btn-ghost btn-sm" data-action="qa-toggle" data-id="' + esc(q.id) + '">' + icon('eye', 15) + (open ? '收起答案' : '看答案') + '</button></div>'
+      + '<div class="answer-box' + (open ? ' show' : '') + '"><b>答题要点：</b>' + esc(q.a || '') + (pts ? '<div>' + pts + '</div>' : '') + '</div>'
+      + (tags ? '<div class="bank-tags" style="margin-top:9px">' + tags + '</div>' : '') + '</div>';
+  }
+  function termCard(t, i) {
+    var tags = (t.tags || []).map(function (x) { return '<span class="bank-tag">' + esc(x) + '</span>'; }).join('');
+    var clozes = (t.clozes || []).map(function (x) { return '<span class="bank-tag">' + esc(x) + '</span>'; }).join('');
+    return '<div class="bank-card" data-card="' + esc(t.id) + '"><div class="term-head"><span class="term-word">' + esc(t.term) + '</span>' + (t.en ? '<span class="term-en">' + esc(t.en) + '</span>' : '') + '<span class="bank-meta" style="margin-left:auto">' + esc(legacyName(t.chapter)) + ' · 第 ' + (i + 1) + ' 条</span></div><div class="fill-text" style="font-size:14.5px;line-height:1.85">' + esc(t.def || '') + '</div>'
+      + ((tags || clozes) ? '<div class="bank-tags" style="margin-top:9px">' + tags + clozes + '</div>' : '') + '</div>';
+  }
+  function bindBank(view) {
+    var sel = $('#bank-chapter', view);
+    if (sel) sel.addEventListener('change', function () { B.chapter = sel.value; B.limit = BANK_LIMIT; paintView(currentRoute); });
+  }
+  function answerMCQ(btn) {
+    var id = btn.dataset.id, i = +btn.dataset.i;
+    if (!id || B.picked[id] !== undefined) return;
+    var q = MCQ_MAP[id]; if (!q) return;
+    B.picked[id] = i;
+    var card = btn.closest('.bank-card');
+    if (card) {
+      $$('.mcq-opt', card).forEach(function (b, j) {
+        b.classList.add('done');
+        if (j === q.ans) b.classList.add('correct'); else if (j === i) b.classList.add('wrong'); else b.classList.add('dim');
+      });
+      var exp = $('.bank-exp', card);
+      if (exp) {
+        exp.classList.add('show');
+        exp.innerHTML = '<b>答案：' + 'ABCDE'[q.ans] + '. ' + esc((q.opts || [])[q.ans] || '') + '</b>' + (q.exp ? ' · ' + esc(q.exp) : '');
+      }
+    }
+    sfx(i === q.ans ? 'correct' : 'wrong');
+  }
+  function revealFill(btn) {
+    if (!btn || btn.classList.contains('revealed')) return;
+    btn.textContent = btn.getAttribute('data-ans') || '';
+    btn.classList.add('revealed');
+  }
+  function toggleQA(btn) {
+    var id = btn.dataset.id, card = btn.closest('.bank-card');
+    if (!card) return;
+    var box = $('.answer-box', card); if (!box) return;
+    var open = !box.classList.contains('show');
+    box.classList.toggle('show', open);
+    if (open) { qaOpen[id] = true; btn.innerHTML = icon('eye', 15) + '收起答案'; }
+    else { delete qaOpen[id]; btn.innerHTML = icon('eye', 15) + '看答案'; }
+    sfx('click');
+  }
+
+  /* ---------------- atlas ---------------- */
+  function renderAtlas(view) {
+    var is3d = AT.tab === '3d';
+    var imagesHtml = '<div class="img-grid">' + IMAGES.map(function (im, i) {
+      var contain = /\.svg$/.test(im.file || '');
+      return '<button class="img-card" data-action="lightbox" data-idx="' + i + '"><span class="img-thumb' + (contain ? ' contain' : '') + '"><img loading="lazy" src="assets/img/' + esc(im.file) + '" alt="' + esc(im.title) + '"></span><span class="img-info"><span class="img-title">' + esc(im.title) + '</span><span class="img-desc">' + esc(im.desc || '') + '</span></span></button>';
+    }).join('') + '</div>';
+    var m3Html = '<div class="atlas-3d-wrap card"><div class="m3-chips" id="m3chips"></div><div class="m3-stage" id="m3stage"><span class="m3-hint" id="m3hint">正在准备 3D 模型…</span></div><div class="m3-tools" id="m3tools"></div><div class="m3-parts" id="m3parts"></div><div class="m3-info" id="m3info"></div><div class="m3-note">模型来自 BodyParts3D（© DBCLS，CC BY-SA 2.1 JP），已抽稀压缩。拖拽旋转，滚轮缩放，点选结构可看名称；部分默认隐藏的结构（如心室壁）不在此列出。</div></div>';
+    view.innerHTML = '<div class="page">' + pageHead('图谱 · 图与模型', '先认图，再认结构', '24 张解剖图与手绘通路图，加上 11 个可旋转的 3D 模型。图片点击放大；模型首次打开时才加载，之后会被浏览器缓存。', '')
+      + '<div class="seg atlas-tabs" style="margin-bottom:16px"><button class="seg-btn' + (!is3d ? ' on' : '') + '" data-action="atlas-tab" data-v="images">图谱 ' + IMAGES.length + '</button><button class="seg-btn' + (is3d ? ' on' : '') + '" data-action="atlas-tab" data-v="3d">3D 模型 11</button></div>'
+      + (is3d ? m3Html : imagesHtml) + '</div>';
+    if (is3d) ensureM3();
+  }
+
+  /* ---------------- settings ---------------- */
+  function ttsLabel(r) { return (Math.round(r * 100) / 100) + '×'; }
+  function setRow(label, hint, control) {
+    return '<div class="set-row"><div><div class="set-label">' + label + '</div><div class="set-hint">' + hint + '</div></div><div class="set-control">' + control + '</div></div>';
+  }
+  function renderSettings(view) {
+    var ov = overallProgress();
+    view.innerHTML = '<div class="page">' + pageHead('设置 · 偏好与数据', '让这个站顺手一点', '偏好只保存在当前浏览器的 localStorage 里，不会上传。换设备请用下方导出备份。', '')
+      + '<div class="settings-grid">'
+      + '<div class="card set-card"><h2>' + icon('sun', 19) + '外观与动效</h2><div class="set-desc">浅色是纸墨与红笔，深色是夜读模式；所有颜色和进度都随主题切换。</div>'
+      + setRow('主题', '浅色 / 深色', '<div class="seg"><button class="seg-btn' + (S.theme === 'light' ? ' on' : '') + '" data-action="set-theme" data-v="light">浅色</button><button class="seg-btn' + (S.theme === 'dark' ? ' on' : '') + '" data-action="set-theme" data-v="dark">深色</button></div>')
+      + setRow('界面动效', '翻页、揭示、彩带；关闭后瞬间切换', '<label class="switch"><input type="checkbox" id="set-motion"' + (S.motion ? ' checked' : '') + '><span class="track"></span><span id="set-motion-label">' + (S.motion ? '开启' : '关闭') + '</span></label>')
+      + '</div>'
+      + '<div class="card set-card"><h2>' + icon('sound', 19) + '声音与朗读</h2><div class="set-desc">音效由 Web Audio 实时合成，不加载任何音频文件；朗读使用浏览器自带的中文语音。</div>'
+      + setRow('音效', '点击、翻页、答对/答错与完成', '<label class="switch"><input type="checkbox" id="set-sound"' + (S.sound ? ' checked' : '') + '><span class="track"></span><span id="set-sound-label">' + (S.sound ? '已开启' : '已关闭') + '</span></label><button class="btn btn-ghost btn-sm" data-action="test-sound">' + icon('play', 14) + '试听</button>')
+      + setRow('朗读', '在重点、章节页用系统语音读出来', '<label class="switch"><input type="checkbox" id="set-speech"' + (S.speech ? ' checked' : '') + '><span class="track"></span><span id="set-speech-label">' + (S.speech ? '已开启' : '已关闭') + '</span></label>')
+      + setRow('朗读速度', '0.7× 到 1.5×', '<input class="range" type="range" id="set-rate" min="0.7" max="1.5" step="0.05" value="' + S.ttsRate + '" aria-label="朗读速度"><b class="muted" id="rate-val" style="font-family:var(--font-mono);font-size:12px;min-width:42px;text-align:right">' + ttsLabel(S.ttsRate) + '</b>')
+      + '<div class="set-hint">提示：朗读依赖浏览器中文语音（zh-CN），桌面版 Chrome / Edge 通常可用；手机端需系统装有中文语音包。</div>'
+      + '</div>'
+      + '<div class="card set-card"><h2>' + icon('target', 19) + '每日目标</h2><div class="set-desc">自测每答对一题记 1 次，达到目标后首页的今日圆环会闭合。</div>'
+      + setRow('每日答对题数', '建议 8–20 题，量力而行', '<input class="range" type="range" id="set-goal" min="3" max="40" step="1" value="' + S.goal + '" aria-label="每日目标"><b class="muted" id="goal-val" style="font-family:var(--font-mono);font-size:12px;min-width:24px;text-align:right">' + S.goal + '</b>')
+      + '<div class="set-stats"><div class="set-stat"><b>' + S.streak.days + '</b><span>连续天数</span></div><div class="set-stat"><b>' + S.today.count + '</b><span>今日已答对</span></div><div class="set-stat"><b>' + (S.quiz.best || 0) + '%</b><span>自测最佳</span></div></div>'
+      + '</div>'
+      + '<div class="card set-card"><h2>' + icon('book', 19) + '学习进度</h2><div class="set-desc">已掌握页面、已背重点、收藏与自测记录都保存在本机浏览器。</div>'
+      + '<div class="set-stats"><div class="set-stat"><b>' + ov.masteredSlides + '</b><span>已掌握页</span></div><div class="set-stat"><b>' + ov.masteredPoints + '</b><span>已背重点</span></div><div class="set-stat"><b>' + bookmarkCount() + '</b><span>收藏</span></div></div>'
+      + '<div class="set-row"><div><div class="set-label">导出学习进度</div><div class="set-hint">生成一个 JSON 文件，包含进度与偏好，方便备份。</div></div><button class="btn btn-ghost btn-sm" data-action="export-data">' + icon('download', 15) + '导出 JSON</button></div>'
+      + '<div class="set-row"><div><div class="set-label">清空学习进度</div><div class="set-hint">清空页面掌握、已背重点、收藏与自测成绩；外观与声音偏好保留。</div></div><button class="btn btn-danger btn-sm" data-action="reset-data">' + icon('trash', 15) + '清空</button></div>'
+      + '</div>'
+      + '<div class="card set-card"><h2>' + icon('info', 19) + '关于</h2><div class="set-desc">一份按老师批注颜色组织的系统解剖学复习站。</div><div class="about-list">'
+      + '<div><b>内容来源：</b>' + CH.length + ' 份系统解剖学课程 PPT / PDF，红、绿、蓝按原文颜色还原；页面文字与标题由程序自动提取，仅作复习辅助。</div>'
+      + '<div><b>3D 模型：</b>BodyParts3D（© DBCLS，CC BY-SA 2.1 JP），已抽稀压缩。</div>'
+      + '<div><b>题库与图谱：</b>公开学习资料，仅供个人学习使用。</div>'
+      + '<div><b>数据存储：</b>全部保存在本机浏览器 localStorage，不联网、不上传。</div></div>'
+      + '<div class="about-sign">关胜涵 制作<small>解剖批注 · 系统解剖学学习站</small></div></div>'
+      + '</div></div>';
+    bindSettings(view);
+  }
+  function bindSettings(view) {
+    var m = $('#set-motion', view);
+    if (m) m.addEventListener('change', function () {
+      S.motion = m.checked; save(); applyPrefs();
+      var l = $('#set-motion-label'); if (l) l.textContent = S.motion ? '开启' : '关闭';
+      initReveal(); if (S.motion) sfx('toggle');
+    });
+    var snd = $('#set-sound', view);
+    if (snd) snd.addEventListener('change', function () {
+      S.sound = snd.checked; save();
+      var l = $('#set-sound-label'); if (l) l.textContent = S.sound ? '已开启' : '已关闭';
+      if (S.sound) sfx('toggle');
+      renderTopbar(currentRoute);
+    });
+    var sp = $('#set-speech', view);
+    if (sp) sp.addEventListener('change', function () {
+      S.speech = sp.checked; save();
+      if (!S.speech) stopSpeak();
+      var l = $('#set-speech-label'); if (l) l.textContent = S.speech ? '已开启' : '已关闭';
+      toast(S.speech ? '朗读已开启' : '朗读已关闭');
+    });
+    var rate = $('#set-rate', view);
+    if (rate) {
+      rate.addEventListener('input', function () {
+        S.ttsRate = parseFloat(rate.value) || 1;
+        var l = $('#rate-val'); if (l) l.textContent = ttsLabel(S.ttsRate);
+      });
+      rate.addEventListener('change', function () { S.ttsRate = parseFloat(rate.value) || 1; save(); });
+    }
+    var goal = $('#set-goal', view);
+    if (goal) {
+      goal.addEventListener('input', function () {
+        S.goal = Math.max(3, Math.min(40, parseInt(goal.value, 10) || 12));
+        var l = $('#goal-val'); if (l) l.textContent = S.goal;
+        refreshChromeCounts();
+      });
+      goal.addEventListener('change', function () { S.goal = Math.max(3, Math.min(40, parseInt(goal.value, 10) || 12)); save(); refreshChromeCounts(); });
+    }
+  }
+  function exportData() {
+    var data = { app: 'anatomy-notes', version: 2, exportedAt: new Date().toISOString(), state: S };
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = 'anatomy-notes-' + dayStr() + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 800);
+    toast('已导出学习进度'); sfx('click');
+  }
+  function resetProgress() {
+    var keep = { theme: S.theme, sound: S.sound, speech: S.speech, motion: S.motion, goal: S.goal, ttsRate: S.ttsRate };
+    S = defaultState();
+    Object.keys(keep).forEach(function (k) { S[k] = keep[k]; });
+    ensureToday(); save(); applyPrefs(); stopSpeak();
+    renderTopbar(currentRoute); paintView(currentRoute);
+    toast('学习进度已清空');
+  }
+
+  /* ---------------- events ---------------- */
+  function onClick(e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var hl = t.closest('.hl');
+    if (hl && hl.closest('.mask-on')) {
+      if (!hl.classList.contains('revealed')) { hl.classList.add('revealed'); sfx('reveal'); }
+      return;
+    }
+    var ae = t.closest('[data-action]');
+    if (!ae) {
+      var link = t.closest('a[href^="#/"]');
+      if (link && $('#modal') && $('#modal').classList.contains('open')) closeModal();
+      return;
+    }
+    var action = ae.getAttribute('data-action');
+    switch (action) {
+      case 'toggle-sound':
+        S.sound = !S.sound; save(); if (S.sound) sfx('toggle');
+        renderTopbar(currentRoute); if (currentRoute.name === 'settings') paintView(currentRoute);
+        toast(S.sound ? '音效已打开' : '音效已关闭'); break;
+      case 'toggle-theme':
+        S.theme = S.theme === 'dark' ? 'light' : 'dark'; save(); applyPrefs(); sfx('toggle');
+        renderTopbar(currentRoute); if (currentRoute.name === 'settings') paintView(currentRoute); break;
+      case 'open-more': sfx('click'); openMoreSheet(); break;
+      case 'close-modal': closeModal(); break;
+      case 'confirm-yes': {
+        var fn = pendingConfirm; pendingConfirm = null; closeModal(); if (fn) fn(); break;
+      }
+      case 'set-theme': {
+        var v = ae.dataset.v === 'dark' ? 'dark' : 'light';
+        if (S.theme !== v) { S.theme = v; save(); applyPrefs(); sfx('toggle'); renderTopbar(currentRoute); paintView(currentRoute); }
+        break;
+      }
+      case 'test-sound': if (!S.sound) { toast('音效已关闭，先打开开关'); break; } sfx('correct'); toast('试听：答对时的提示音'); break;
+      case 'export-data': exportData(); break;
+      case 'reset-data': sfx('click'); openConfirm('清空学习进度', '已掌握的页面、已背重点、收藏与自测成绩会清空，外观和声音偏好保留。此操作不可撤销。', '清空进度', resetProgress); break;
+      case 'quote-next': {
+        if (quotePool.length) {
+          quoteIdx = (quoteIdx + 1 + Math.floor(Math.random() * Math.max(1, quotePool.length - 1))) % quotePool.length;
+          var wrap = $('#quote-wrap');
+          if (wrap) { wrap.innerHTML = quoteInner(quotePool[quoteIdx]); initReveal(); }
+          sfx('flip');
+        }
+        break;
+      }
+      case 'toggle-mask': {
+        var sel = ae.getAttribute('data-target');
+        var target = sel ? document.querySelector(sel) : null;
+        if (!target) break;
+        var on = target.classList.toggle('mask-on');
+        if (on) {
+          $$('.hl', target).forEach(function (h) { h.classList.remove('revealed'); });
+          ae.innerHTML = icon('eye', 15) + '显示彩字';
+        } else {
+          $$('.hl.revealed', target).forEach(function (h) { h.classList.remove('revealed'); });
+          ae.innerHTML = icon('eye', 15) + '遮住彩字';
+        }
+        sfx('toggle'); break;
+      }
+      case 'speak-point': {
+        var pt = POINT_BY_ID[ae.dataset.id];
+        if (pt) toggleSpeak(ae, pt.text); break;
+      }
+      case 'speak-slide': {
+        var chS = CHMAP[ae.dataset.ch];
+        if (!chS) break;
+        var pgN = parseInt(ae.dataset.n, 10);
+        var pgS = (chS.pages || []).filter(function (p) { return p.n === pgN; })[0];
+        if (!pgS) break;
+        var text = (pgS.p || []).map(paraText).join('。');
+        toggleSpeak(ae, (pgS.t ? pgS.t + '。' : '') + text); break;
+      }
+      case 'slide-master': {
+        var chId = ae.dataset.ch, n = ae.dataset.n, key = chId + '#' + n;
+        var onS = !S.slides[key];
+        if (onS) S.slides[key] = true; else delete S.slides[key];
         save();
-        b.parentNode.querySelector('b').textContent = S.prefs.goal;
-      });
-    });
-    $('[data-act="fb"]', m).addEventListener('click', function () { close(); go('feedback'); });
-    $('[data-act="export"]', m).addEventListener('click', function () {
-      var blob = new Blob([JSON.stringify({ srs: S.srs, days: S.days, wrong: S.wrong, prefs: S.prefs }, null, 1)], { type: 'application/json' });
-      var a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = '解剖学习记录-' + dayKey() + '.json';
-      a.click();
-      setTimeout(function () { URL.revokeObjectURL(a.href); }, 3000);
-      toast('已导出');
-    });
-    $('#imp', m).addEventListener('change', function (e) {
-      var f = e.target.files && e.target.files[0];
-      if (!f) return;
-      var fr = new FileReader();
-      fr.onload = function () {
-        try {
-          var o = JSON.parse(fr.result);
-          if (o.srs) S.srs = o.srs;
-          if (o.days) S.days = o.days;
-          if (o.wrong) S.wrong = o.wrong;
-          if (o.prefs) S.prefs = Object.assign(S.prefs, o.prefs);
-          save(); applyTheme(S.prefs.theme || 'light');
-          toast('已导入'); close(); route();
-        } catch (err) { toast('文件读不出来'); }
-      };
-      fr.readAsText(f);
-    });
-    $('[data-act="reset"]', m).addEventListener('click', function () {
-      if (!confirm('确定清空全部学习进度？此操作不能撤销。')) return;
-      S.srs = {}; S.days = {}; S.wrong = {};
-      save(); toast('已清空'); close(); route();
-    });
-  }
-
-  function emptyBox(title, sub) {
-    return '<div class="card empty"><b>' + E(title) + '</b>' + E(sub || '') + '</div>';
-  }
-
-  /* ===== 质感层：星空 / 聚光 / 入场（手写，零依赖） ===== */
-  var FX = { stars: null };
-
-  function fxStars() {
-    if (FX.stars || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    var cv = document.createElement('canvas');
-    cv.id = 'stars';
-    document.body.appendChild(cv);
-    var ctx = cv.getContext('2d');
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
-    var w = 0, h = 0, pts = [];
-    function size() {
-      w = cv.clientWidth || window.innerWidth;
-      h = cv.clientHeight || window.innerHeight;
-      cv.width = w * dpr; cv.height = h * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      var n = Math.round(Math.min(70, Math.max(26, (w * h) / 16000)));
-      pts = [];
-      for (var i = 0; i < n; i++) {
-        pts.push({ x: Math.random() * w, y: Math.random() * h,
-          r: Math.random() * 1.3 + .35, a: Math.random() * .5 + .12,
-          s: Math.random() * .018 + .004, p: Math.random() * 6.28 });
+        var card = ae.closest('.slide-card'); if (card) card.classList.toggle('mastered', onS);
+        ae.classList.toggle('on', onS); ae.innerHTML = icon('check', 15) + (onS ? '已掌握' : '标记已掌握');
+        updateChapterProgress(chId, $('#view')); sfx(onS ? 'soft' : 'click');
+        break;
       }
+      case 'point-master': {
+        var pid = ae.dataset.id, onP = !S.points[pid];
+        if (onP) S.points[pid] = true; else delete S.points[pid];
+        save();
+        var pc = ae.closest('.point-card'); if (pc) pc.classList.toggle('mastered', onP);
+        ae.classList.toggle('on', onP); ae.innerHTML = icon('check', 15) + (onP ? '已背' : '标记已背');
+        sfx(onP ? 'soft' : 'click'); break;
+      }
+      case 'bookmark': {
+        var bid = ae.dataset.id;
+        if (S.bookmarks[bid]) delete S.bookmarks[bid]; else S.bookmarks[bid] = true;
+        save();
+        if (currentRoute.name === 'focus' && F.bm) { paintView(currentRoute); toast(S.bookmarks[bid] ? '已收藏' : '已取消收藏'); }
+        else { ae.classList.toggle('on', !!S.bookmarks[bid]); ae.setAttribute('aria-pressed', S.bookmarks[bid] ? 'true' : 'false'); sfx('click'); }
+        break;
+      }
+      case 'focus-search': {
+        var inp = $('#focus-q'); var qv = inp ? inp.value.trim() : '';
+        sfx('click'); go(focusHash({ q: qv })); break;
+      }
+      case 'focus-clear': sfx('click'); go(focusHash({ q: '' })); break;
+      case 'focus-more': F.limit += 24; sfx('click'); paintView(currentRoute); break;
+      case 'quiz-start': startQuiz(); break;
+      case 'quiz-exit': quiz = null; sfx('click'); paintView(currentRoute); break;
+      case 'qz-chapter': QZ.chapter = ae.dataset.v || 'all'; sfx('click'); paintView(currentRoute); break;
+      case 'qz-level': QZ.level = ae.dataset.v || 'all'; sfx('click'); paintView(currentRoute); break;
+      case 'qz-count': QZ.count = parseInt(ae.dataset.v, 10) === 20 ? 20 : 10; sfx('click'); paintView(currentRoute); break;
+      case 'quiz-opt': answerQuiz(parseInt(ae.dataset.i, 10)); break;
+      case 'quiz-next': nextQuiz(); break;
+      case 'quiz-restart': startQuiz(); break;
+      case 'quiz-setup': quiz = null; sfx('click'); paintView(currentRoute); break;
+      case 'bank-tab': B.tab = ae.dataset.tab || 'mcq'; B.limit = BANK_LIMIT; sfx('click'); paintView(currentRoute); break;
+      case 'bank-more': B.limit += BANK_LIMIT; sfx('click'); paintView(currentRoute); break;
+      case 'bank-mcq': answerMCQ(ae); break;
+      case 'bank-blank': if (!ae.classList.contains('revealed')) { revealFill(ae); sfx('reveal'); } break;
+      case 'fill-all': {
+        var fcard = ae.closest('.bank-card'); if (!fcard) break;
+        $$('.blank-inline', fcard).forEach(function (b) { revealFill(b); });
+        ae.disabled = true; ae.innerHTML = icon('check', 15) + '已全部显示'; sfx('reveal'); break;
+      }
+      case 'qa-toggle': toggleQA(ae); break;
+      case 'atlas-tab': {
+        var tv = ae.dataset.v === '3d' ? '3d' : 'images';
+        if (AT.tab !== tv) { AT.tab = tv; sfx('click'); paintView(currentRoute); }
+        break;
+      }
+      case 'lightbox': openLightbox(parseInt(ae.dataset.idx, 10)); break;
+      case 'm3-scene': loadM3Scene(ae.dataset.id); sfx('click'); break;
+      case 'm3-part': handleM3Part(parseInt(ae.dataset.i, 10)); break;
+      case 'm3-reset': handleM3Reset(); break;
+      case 'm3-isolate': handleM3Isolate(); break;
+      case 'm3-retry': sfx('click'); ensureM3(); break;
+      default: break;
     }
-    size();
-    window.addEventListener('resize', size);
-    var raf, alive = true;
-    function draw() {
-      if (!alive) return;
-      raf = requestAnimationFrame(draw);
-      ctx.clearRect(0, 0, w, h);
-      for (var i = 0; i < pts.length; i++) {
-        var p = pts[i];
-        p.p += p.s;
-        var a = p.a * (.55 + .45 * Math.sin(p.p));
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, 6.2832);
-        ctx.fillStyle = 'rgba(150,225,255,' + a.toFixed(3) + ')';
-        ctx.fill();
-      }
+  }
+  function onKey(e) {
+    if (e.key === 'Escape') { if ($('#modal') && $('#modal').classList.contains('open')) closeModal(); }
+  }
+  function init() {
+    applyPrefs(); ensureToday(); refreshStreak();
+    if (window.matchMedia) {
+      try {
+        var mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+        if (mq.addEventListener) mq.addEventListener('change', function () { reducedMotion = mq.matches; });
+      } catch (e) { /* ignore */ }
     }
-    draw();
-    document.addEventListener('visibilitychange', function () {
-      alive = !document.hidden;
-      if (alive) draw(); else cancelAnimationFrame(raf);
-    });
-    FX.stars = cv;
+    window.addEventListener('hashchange', handleRoute);
+    document.addEventListener('click', onClick);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('pagehide', function () { try { stopSpeak(); } catch (e) { /* ignore */ } });
+    save();
+    handleRoute();
   }
-
-  /* 卡片聚光：指针位置写进 CSS 变量 */
-  function fxSpot(root) {
-    Array.prototype.forEach.call(root.querySelectorAll('.card'), function (c) {
-      if (c.__spot) return;
-      c.__spot = 1;
-      var s = document.createElement('span');
-      s.className = 'spot';
-      c.insertBefore(s, c.firstChild);
-      c.addEventListener('pointermove', function (e) {
-        var r = c.getBoundingClientRect();
-        c.style.setProperty('--mx', (e.clientX - r.left) + 'px');
-        c.style.setProperty('--my', (e.clientY - r.top) + 'px');
-      });
-      c.addEventListener('pointerdown', function () { c.classList.add('spot-on'); });
-      c.addEventListener('pointerleave', function () { c.classList.remove('spot-on'); });
-    });
-  }
-
-  /* 入场：滚动到就浮现，1.2s 后兜底全显，绝不把人卡在空白里 */
-  var REVEAL = null;
-  function fxReveal(root) {
-    var els = Array.prototype.slice.call(root.querySelectorAll('.card, .learn-hd, .lec-blk'))
-      .filter(function (e) { return !e.classList.contains('reveal') && !e.closest('.m3-stage'); });
-    if (!els.length) return;
-    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduce || !('IntersectionObserver' in window)) return;
-    els.forEach(function (e, i) { e.classList.add('reveal'); });
-    REVEAL = REVEAL || new IntersectionObserver(function (list) {
-      list.forEach(function (it) {
-        if (it.isIntersecting) { it.target.classList.add('in'); REVEAL.unobserve(it.target); }
-      });
-    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.02 });
-    els.forEach(function (e) { REVEAL.observe(e); });
-    setTimeout(function () { els.forEach(function (e) { e.classList.add('in'); }); }, 1200);
-  }
-
-  function fxPaint(root) {
-    try { fxSpot(root); fxReveal(root); } catch (e) {}
-  }
-
-  /* ================= 启动 ================= */
-  function boot() {
-    viewEl = $('#view');
-    tabEl = $('#tabbar');
-    applyTheme(S.prefs.theme || 'light');
-    fxStars();
-
-    document.addEventListener('click', function (e) {
-      var tab = e.target.closest('.tab');
-      if (tab) { go(tab.dataset.go); }
-    });
-
-    $('#btn-theme').addEventListener('click', function () {
-      S.prefs.theme = S.prefs.theme === 'dark' ? 'light' : 'dark';
-      applyTheme(S.prefs.theme);
-    });
-    $('#btn-settings').addEventListener('click', openSettings);
-
-    if (!location.hash) {
-      try { location.hash = '#/home'; } catch (err) {}
-    }
-    window.addEventListener('hashchange', route);
-    route();
-    setTimeout(maybeTour, 700);
-
-    document.addEventListener('keydown', function (e) {
-      if (location.hash.indexOf('#/recite') !== 0) return;
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-      if (e.key === ' ' || e.key === 'Enter') {
-        var r = $('[data-act="reveal"]');
-        if (r) { e.preventDefault(); r.click(); }
-      }
-      if (e.key === '1' || e.key === '2' || e.key === '3') {
-        var b = $('[data-rate="' + e.key + '"]');
-        if (b) { e.preventDefault(); b.click(); }
-      }
-    });
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
-  else boot();
+  init();
 })();

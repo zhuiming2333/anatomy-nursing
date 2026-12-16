@@ -1,15 +1,20 @@
 {
-  "name": "系统解剖学 · 学习站",
-  "short_name": "系统解剖学",
-  "description": "护理专业系统解剖学：名词解释背诵、简答默写、选择题与填空题练习、解剖配图。",
+  "name": "解剖批注 · 系统解剖学",
+  "short_name": "解剖批注",
+  "description": "系统解剖学彩色批注学习站：14 份课程课件、红笔重点、遮字自测、解剖图谱与 3D 模型。",
   "lang": "zh-CN",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f2ede4",
-  "theme_color": "#f2ede4",
+  "background_color": "#F4EFE6",
+  "theme_color": "#F4EFE6",
   "icons": [
-    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
   ]
 }
