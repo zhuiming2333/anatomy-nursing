@@ -159,6 +159,23 @@
       + '</div></section>';
   }
 
+
+  function drillHtml(){
+    var cards = [
+      { tab:'practice', n:'01', t:'练习', d:'从强调点抽选择题，答错指出板块与直播时间', meta:'10 / 20 题' },
+      { tab:'recite', n:'02', t:'背诵测试', d:'先分简答题与选择题，翻面背标准答法和采分点', meta:'61 简答 · 40 选择' },
+      { tab:'list', n:'03', t:'背诵清单', d:'按板块逐条勾掉，勾选与背诵测试同步', meta:'101 个点' }
+    ];
+    return '<section class="drill wrap" id="drill">'
+      + '<div class="drill-head"><div><div class="kicker">DRILL · 练与背</div>'
+      + '<h2>光看不够，练三遍</h2><p>先把不会的揪出来，再背标准答法，最后用清单确认没有漏。</p></div>'
+      + '<a class="drill-all" href="study.html">打开练与背 <span>→</span></a></div>'
+      + '<div class="drill-grid">' + cards.map(function(c){
+          return '<a class="drill-card" href="study.html#' + c.tab + '"><i>' + c.n + '</i>'
+            + '<b>' + c.t + '</b><span>' + c.d + '</span><em>' + c.meta + '</em></a>';
+        }).join('') + '</div></section>';
+  }
+
   function sectionsHtml(){
     return '<div class="sections wrap" id="sections"><div class="sec-label"><h2>' + G.sections.length + ' 个板块</h2><p>每个板块：老师强调 → 原话 → 直播画面 → 自测</p></div>'
       + G.sections.map(sectionHtml).join('') + '</div>';
@@ -270,7 +287,7 @@
   }
 
   function mount(){
-    app.innerHTML = heroHtml() + tracksHtml() + sectionsHtml() + checklistHtml() + gapsHtml() + footHtml();
+    app.innerHTML = heroHtml() + tracksHtml() + drillHtml() + sectionsHtml() + checklistHtml() + gapsHtml() + footHtml();
     var topCount = document.getElementById('topCount');
     if (topCount) {
       var n = daysLeft();

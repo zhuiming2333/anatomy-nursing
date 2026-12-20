@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>练习 · 背诵测试 · 背诵清单｜解剖考前指南</title>
+<meta name="description" content="系统解剖学考前指南配套练习：101 个直播强调点的选择题、闪卡背诵测试与逐条背诵清单，进度存在本机。">
+<meta name="theme-color" content="#12100D">
+<meta property="og:type" content="website">
+<meta property="og:title" content="练习 · 背诵测试 · 背诵清单｜解剖考前指南">
+<meta property="og:description" content="101 个直播强调点：选择题查漏、闪卡自测、清单逐条勾掉。">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="guide.css?v=1">
+<link rel="stylesheet" href="study.css?v=1">
+</head>
+<body>
+<header class="top">
+  <div class="top-in wrap">
+    <a class="brand" href="./"><b>解剖批注</b><span>练与背</span></a>
+    <nav class="topnav" aria-label="页面导航">
+      <a href="./#overview">总览</a>
+      <a href="./#sections">板块地图</a>
+      <a href="#practice">练习</a>
+      <a href="#recite">背诵测试</a>
+      <a href="#list">背诵清单</a>
+      <a href="../index.html">完整课件</a>
+    </nav>
+    <div class="top-right">
+      <span class="count-pill" id="topCount"><b>--</b> 天</span>
+      <button class="icon-btn" id="soundBtn" type="button" aria-label="关闭音效" aria-pressed="true"></button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap st-main">
+  <section class="st-hero">
+    <div class="kicker">DRILL · 练与背</div>
+    <h1>练一遍，<em>背一遍</em>，勾一遍。</h1>
+    <p class="st-sub">101 个强调点，三种练法：选择题先查漏，闪卡再自测，最后用清单逐条勾掉。会与不会都只存在这台设备里，刷新不丢。</p>
+    <div class="st-tabs" role="tablist" aria-label="练习方式">
+      <a class="st-tab" href="#practice" data-tab="practice" role="tab">练习</a>
+      <a class="st-tab" href="#recite" data-tab="recite" role="tab">背诵测试</a>
+      <a class="st-tab" href="#list" data-tab="list" role="tab">背诵清单</a>
+    </div>
+  </section>
+
+  <section class="st-view" id="view-practice" role="tabpanel" aria-label="练习"></section>
+  <section class="st-view" id="view-recite" role="tabpanel" aria-label="背诵测试"></section>
+  <section class="st-view" id="view-list" role="tabpanel" aria-label="背诵清单"></section>
+</main>
+
+<footer class="foot">
+  <div class="foot-in wrap">
+    <span>口述为直播转写后的整理，不是逐字稿；练习与清单都由 101 个强调点生成。</span>
+    <span><a href="./">回到考前指南</a> · 关胜涵 制作</span>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<noscript><p style="padding:24px">这个页面需要 JavaScript 才能练习。指南正文在 <a href="./">这里</a>。</p></noscript>
+<script src="data.js?v=1"></script>
+<script src="study.js?v=1"></script>
+</body>
+</html>
