@@ -155,7 +155,7 @@
       + quizHtml(s.quiz)
       + (s.ref ? '<a class="ref" href="' + esc(s.ref.href) + '">' + esc(s.ref.label) + icon('arrow', 13) + '</a>' : '')
       + '</div>'
-      + '<figure class="shot"><img src="' + esc(s.img.thumb) + '" data-full="' + esc(s.img.full) + '" alt="' + esc(s.title) + ' 直播画面" width="640" height="480" loading="lazy"><figcaption><b>直播画面</b> · ' + esc(s.img.cap) + '</figcaption></figure>'
+      + '<figure class="shot"><img src="' + esc(s.img.thumb) + '" data-full="' + esc(s.img.full) + '" alt="' + esc(s.title) + ' 直播画面" width="640" height="480" decoding="async"><figcaption><b>直播画面</b> · ' + esc(s.img.cap) + '</figcaption></figure>'
       + '</div></section>';
   }
 
