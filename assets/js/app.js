@@ -638,6 +638,7 @@
     var title = TITLES[route.name] || TITLES.home;
     bar.innerHTML = '<div class="tb-left"><a class="tb-brand-m" href="#/home"><span class="seal">解</span>解剖批注</a><span class="tb-title">' + esc(title) + '</span><span class="tb-date">' + dateLabel() + '</span></div>'
       + '<div class="tb-right"><span class="today-pill">' + icon('target', 14) + '今日 <b data-today-count>' + S.today.count + '</b> / <span data-goal-num>' + S.goal + '</span></span>'
+      + '<a class="guide-pill" href="guide/" title="老师考前直播的复盘指南">直播指南</a>'
       + '<button class="icon-btn" data-action="toggle-sound" aria-label="' + (S.sound ? '关闭音效' : '打开音效') + '" title="' + (S.sound ? '音效开' : '音效关') + '">' + icon(S.sound ? 'sound' : 'mute', 18) + '</button>'
       + '<button class="icon-btn" data-action="toggle-theme" aria-label="切换主题" title="' + (dark ? '切到浅色' : '切到深色') + '">' + icon(dark ? 'sun' : 'moon', 18) + '</button></div>';
   }
