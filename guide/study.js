@@ -418,7 +418,7 @@
     var body;
     if (R.revealed) {
       body = '<div class="st-answer">' +
-        '<div class="st-answer-head"><b>标准答法</b><span>' + (std.std.length > 1 ? std.std.length + ' 点' : '一句话') + '</span></div>' +
+        '<div class="st-answer-head"><b>' + (isShort ? '标准答法' : '标准表述') + '</b><span>' + (std.std.length > 1 ? std.std.length + ' 点' : '一句话') + '</span></div>' +
         '<div class="st-answer-body">' + numbered(std.std) + '</div>' +
         (std.keys && std.keys.length ? '<div class="st-keys"><span>采分点</span>' + std.keys.map(function (k) { return '<i>' + esc(k) + '</i>'; }).join('') + '</div>' : '') +
         '<p class="st-answer-note">' + (isShort ? '答题时先定性（是什么/分几类），再按点展开，最后补一句临床意义或易错点。' : '选择题盯住数字、左右和例外；这一句就是正确表述。') + '</p>' +
