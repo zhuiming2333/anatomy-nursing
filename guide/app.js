@@ -151,7 +151,7 @@
       + '</div><div class="sec-time"><b>' + dur(s.end - s.start) + '</b><span>LIVE</span></div></div>'
       + '<div class="sec-body"><div>'
       + pointsHtml(s.points || [])
-      + (s.quote ? '<blockquote class="quote"><p>「' + esc(s.quote.text) + '」</p><cite><span>直播原话 · ' + fmt(s.quote.at) + '</span><span>' + esc(s.videoLabel || '') + '</span></cite></blockquote>' : '')
+      + (s.quote ? '<blockquote class="quote"><p>「' + esc(s.quote.text) + '」</p><cite><span>直播口述 · 转写整理 · ' + fmt(s.quote.at) + '</span><span>' + esc(s.videoLabel || '') + '</span></cite></blockquote>' : '')
       + quizHtml(s.quiz)
       + (s.ref ? '<a class="ref" href="' + esc(s.ref.href) + '">' + esc(s.ref.label) + icon('arrow', 13) + '</a>' : '')
       + '</div>'
